@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --color-bg: #b5b5ad;
+  --color-fg: #0f0f0f;
+  --color-fg-muted: #3a3a38;
+  --color-pill-bg: #0f0f0f;
+  --color-pill-fg: #ffffff;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  transition: background-color 0.4s ease;
+}
+
+body {
+  min-height: 100svh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+/* Hide default scrollbar */
+html {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+html::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+/* Custom scroll progress indicator */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 3px;
+  height: 100vh;
+  background: rgba(15, 15, 15, 0.08);
+  z-index: 9999;
+  pointer-events: none;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 3px;
+  height: var(--scroll-progress, 0%);
+  background: rgba(15, 15, 15, 0.35);
+  z-index: 9999;
+  pointer-events: none;
+  transition: height 0.1s ease-out;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+

@@ -1,0 +1,463 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  NgZone,
+  OnDestroy,
+  ViewChild,
+} from '@angular/core';
+import { SmoothScrollService } from '../../../../core/services/smooth-scroll.service';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+
+/**
+ * Contact — the closing section.
+ *
+ * One viewport that ends the page on purpose: availability, a single clear
+ * action (email), and the small print. It doubles as the site footer, so the
+ * navbar's "Contact" anchor finally lands somewhere.
+ */
+@Component({
+  selector: 'app-contact',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="contact" id="contact" #section aria-labelledby="contact-title">
+      <div class="contact__stage">
+        <div class="contact__panel" #panel>
+          <div class="contact__kicker-row">
+            <p class="contact__kicker">Contact</p>
+          </div>
+
+          <h2 class="contact__title" id="contact-title">
+            Let's build<br />
+            something good.
+          </h2>
+
+          <p class="contact__lede">
+            Have a project or a role in mind? Tell me what you're working on —
+            I usually reply within a day.
+          </p>
+
+          <div class="contact__actions">
+            <a
+              class="contact__mail"
+              [href]="gmailCompose"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="contact__mail-text">fareumair7&#64;gmail.com</span>
+              <span class="contact__mail-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+
+          <footer class="contact__foot">
+            <div class="contact__column">
+              <span class="contact__label">Elsewhere</span>
+              <nav class="contact__links" aria-label="Social links">
+                <a
+                  href="https://github.com/muhammadumairzafar"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >GitHub <span aria-hidden="true">↗</span></a>
+                <a
+                  href="https://www.linkedin.com/in/umair-zafar-bab325438/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >LinkedIn <span aria-hidden="true">↗</span></a>
+                <a href="tel:+923113650945">+92 311 365 0945</a>
+              </nav>
+            </div>
+
+            <div class="contact__column contact__column--end">
+              <span class="contact__label">Based in</span>
+              <p class="contact__place">Pakistan · PKT (UTC+5)</p>
+              <button type="button" class="contact__top-link" (click)="backToTop()">
+                Back to top <span aria-hidden="true">↑</span>
+              </button>
+            </div>
+          </footer>
+
+          <div class="contact__colophon">
+            <span>© {{ year }} Muhammad Umair Zafar</span>
+            <span>Built with Angular, Three.js &amp; GSAP</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  `,
+  styles: [
+    `
+      :host {
+        display: block;
+        background: var(--color-bg);
+      }
+
+      .contact {
+        position: relative;
+      }
+
+      .contact__stage {
+        /* --contact-bleed runs 0 → 1 while the section scrolls into view.
+           It drives the dark panel from inset card to edge-to-edge full bleed. */
+        --contact-gutter: clamp(1.1rem, 3vw, 2.75rem);
+        --contact-radius: clamp(16px, 2vw, 28px);
+        --contact-top-gap: clamp(6.5rem, 12vh, 8.5rem);
+        --contact-panel-pad: clamp(1.5rem, 5vw, 4.5rem);
+        --contact-bleed: 0;
+        min-height: 100svh;
+        /* lvh keeps the footer at least as tall as the visible screen even
+           when the mobile browser's toolbars are showing/hiding. */
+        min-height: 100lvh;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: clamp(1.6rem, 4vh, 3rem);
+        /* Top gap collapses into the panel's own padding as it bleeds, so
+           the dark surface reaches the top edge on small screens too. */
+        padding: calc(var(--contact-top-gap) * (1 - var(--contact-bleed)))
+          var(--contact-gutter) 0;
+      }
+
+      /* ── Kicker row ──────────────────────────────────── */
+      .contact__kicker-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+      }
+
+      /* ── Panel ───────────────────────────────────────── */
+      .contact__panel {
+        position: relative;
+        overflow: hidden;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(1.1rem, 2.6vh, 1.8rem);
+        /* Absorbs the stage's top gap as the bleed variable rises: content
+           stays put while the dark background grows up to the top edge. */
+        padding: calc(var(--contact-top-gap) * var(--contact-bleed) + var(--contact-panel-pad))
+          var(--contact-panel-pad) var(--contact-panel-pad);
+        /* Negative side margins cancel the stage gutter as the bleed variable
+           rises, so the panel spans the full viewport with no side gap. */
+        margin-inline: calc(var(--contact-gutter) * var(--contact-bleed) * -1);
+        border-radius: calc(var(--contact-radius) * (1 - var(--contact-bleed)));
+        background:
+          radial-gradient(120% 160% at 88% -20%, #2b2b25 0%, transparent 55%),
+          #0f0f0f;
+        color: #ecece5;
+      }
+
+      .contact__kicker {
+        font-size: 0.7rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: rgba(236, 236, 229, 0.55);
+      }
+      .contact__title {
+        font-size: clamp(2.6rem, 11vw, 7rem);
+        font-weight: 500;
+        line-height: 0.94;
+        letter-spacing: -0.045em;
+        text-wrap: balance;
+      }
+
+      .contact__lede {
+        max-width: 34ch;
+        font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+        line-height: 1.5;
+        color: rgba(236, 236, 229, 0.62);
+      }
+
+      .contact__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: clamp(0.8rem, 2vw, 1.4rem);
+        margin-top: clamp(0.4rem, 1.6vh, 1rem);
+      }
+
+      .contact__mail {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.45em;
+        padding-bottom: 0.12em;
+        border-bottom: 1px solid rgba(236, 236, 229, 0.28);
+        font-size: clamp(1.05rem, 3.3vw, 2.1rem);
+        letter-spacing: -0.02em;
+        transition: border-color 0.25s ease;
+      }
+
+      .contact__mail-arrow {
+        display: inline-block;
+        transition: transform 0.25s ease;
+      }
+
+      .contact__mail:hover,
+      .contact__mail:focus-visible {
+        border-color: rgba(236, 236, 229, 0.9);
+      }
+
+      .contact__mail:hover .contact__mail-arrow,
+      .contact__mail:focus-visible .contact__mail-arrow {
+        transform: translate(0.12em, -0.12em);
+      }
+
+      /* ── Footer ──────────────────────────────────────── */
+      .contact__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1.5rem 2.5rem;
+        margin-top: auto;
+        padding-top: clamp(2rem, 6vh, 4.5rem);
+      }
+
+      .contact__column {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+
+      .contact__column--end {
+        align-items: flex-start;
+        text-align: left;
+      }
+
+      .contact__label {
+        font-size: 0.66rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: rgba(236, 236, 229, 0.5);
+      }
+
+      .contact__links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 1.6rem;
+        font-size: 0.95rem;
+      }
+
+      .contact__links a {
+        display: inline-block;
+        padding: 0.1rem 0;
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.2s ease, opacity 0.2s ease;
+      }
+
+      .contact__links a:hover,
+      .contact__links a:focus-visible {
+        border-color: currentColor;
+      }
+
+      .contact__place {
+        font-size: 0.95rem;
+        color: #ecece5;
+      }
+
+      .contact__top-link {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #ecece5;
+        font: inherit;
+        font-size: 0.95rem;
+        cursor: pointer;
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.2s ease;
+      }
+
+      .contact__top-link:hover,
+      .contact__top-link:focus-visible {
+        border-color: currentColor;
+      }
+
+      /* ── Small print ─────────────────────────────────── */
+      .contact__colophon {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.4rem 1.5rem;
+        padding-top: clamp(0.9rem, 2vh, 1.4rem);
+        border-top: 1px solid rgba(236, 236, 229, 0.16);
+        font-size: 0.72rem;
+        color: rgba(236, 236, 229, 0.55);
+      }
+
+      /* ── Entrance ────────────────────────────────────── */
+      .contact__panel,
+      .contact__foot,
+      .contact__colophon {
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+          opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .contact.is-in .contact__panel,
+      .contact.is-in .contact__foot,
+      .contact.is-in .contact__colophon {
+        opacity: 1;
+        transform: none;
+      }
+
+      .contact.is-in .contact__panel {
+        transition-delay: 0.06s;
+      }
+
+      .contact.is-in .contact__foot {
+        transition-delay: 0.14s;
+      }
+
+      .contact.is-in .contact__colophon {
+        transition-delay: 0.2s;
+      }
+
+      @media (max-width: 640px) {
+        .contact__stage {
+          gap: 1.6rem;
+        }
+
+        .contact__foot {
+          flex-direction: column;
+          gap: 1.7rem;
+        }
+
+        .contact__column {
+          gap: 0.7rem;
+          width: 100%;
+        }
+
+        .contact__links {
+          flex-direction: column;
+          gap: 0.7rem;
+          font-size: 1.05rem;
+        }
+
+        .contact__links a {
+          align-self: flex-start;
+        }
+
+        .contact__place {
+          font-size: 1rem;
+        }
+
+        .contact__top-link {
+          padding: 0.5rem 0.95rem;
+          border: 1px solid rgba(236, 236, 229, 0.22);
+          border-radius: 999px;
+          font-size: 0.8rem;
+        }
+
+        .contact__colophon {
+          flex-direction: column;
+          gap: 0.45rem;
+          font-size: 0.74rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .contact__panel,
+        .contact__foot,
+        .contact__colophon {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+      }
+    `,
+  ],
+})
+export class ContactComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('section', { static: true }) sectionRef!: ElementRef<HTMLElement>;
+  @ViewChild('panel', { static: true }) panelRef!: ElementRef<HTMLElement>;
+
+  readonly year = new Date().getFullYear();
+  readonly gmailCompose =
+    'https://mail.google.com/mail/?view=cm&fs=1&to=fareumair7@gmail.com';
+
+  private observer?: IntersectionObserver;
+  private media?: gsap.MatchMedia;
+
+  constructor(
+    private readonly zone: NgZone,
+    private readonly smoothScroll: SmoothScrollService,
+  ) {}
+
+  ngAfterViewInit(): void {
+    this.zone.runOutsideAngular(() => {
+      const section = this.sectionRef.nativeElement;
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry?.isIntersecting) return;
+          section.classList.add('is-in');
+          this.observer?.disconnect();
+          this.observer = undefined;
+        },
+        { threshold: 0.15 },
+      );
+      this.observer.observe(section);
+
+      this.initBleed(section);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
+    this.media?.revert();
+  }
+
+  /**
+   * Scroll-linked full-bleed expansion.
+   *
+   * `--contact-bleed` runs 0 → 1 as the section travels from just entering the
+   * viewport to filling it. CSS turns that number into negative side margins
+   * (cancelling the stage gutter) and a shrinking corner radius, so the dark
+   * panel starts as the inset rounded card seen above and ends edge-to-edge.
+   */
+  private initBleed(section: HTMLElement): void {
+    const panel = this.panelRef.nativeElement;
+
+    this.media = gsap.matchMedia();
+    this.media.add('(prefers-reduced-motion: no-preference)', () => {
+      const state = { bleed: 0 };
+      const context = gsap.context(() => {
+        gsap.to(state, {
+          bleed: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top bottom',
+            end: 'top top',
+            scrub: 0.6,
+            invalidateOnRefresh: true,
+            // Refresh last, after the pinned About section above has inserted
+            // its spacer, so the start/end offsets are measured correctly.
+            refreshPriority: -1,
+          },
+          onUpdate: () => {
+            panel.style.setProperty('--contact-bleed', state.bleed.toFixed(4));
+          },
+        });
+      }, section);
+
+      return () => {
+        context.revert();
+        panel.style.removeProperty('--contact-bleed');
+      };
+    });
+  }
+
+  backToTop(): void {
+    this.smoothScroll.scrollTo(0, { duration: 1.4 });
+  }
+
+}
