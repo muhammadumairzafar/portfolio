@@ -8,6 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { SmoothScrollService } from '../../../../core/services/smooth-scroll.service';
+import { ButtonHoverDirective } from '../../../../shared/button-hover/button-hover.directive';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -23,6 +24,7 @@ gsap.registerPlugin(ScrollTrigger);
 @Component({
   selector: 'app-contact',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonHoverDirective],
   template: `
     <section class="contact" id="contact" #section aria-labelledby="contact-title">
       <div class="contact__stage">
@@ -44,12 +46,15 @@ gsap.registerPlugin(ScrollTrigger);
           <div class="contact__actions">
             <a
               class="contact__mail"
+              appButtonHover
               [href]="gmailCompose"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span class="contact__mail-text">fareumair7&#64;gmail.com</span>
-              <span class="contact__mail-arrow" aria-hidden="true">↗</span>
+              <span class="btn-fx__label">
+                <span class="contact__mail-text">fareumair7&#64;gmail.com</span>
+                <span class="contact__mail-arrow" aria-hidden="true">↗</span>
+              </span>
             </a>
           </div>
 
@@ -58,24 +63,26 @@ gsap.registerPlugin(ScrollTrigger);
               <span class="contact__label">Elsewhere</span>
               <nav class="contact__links" aria-label="Social links">
                 <a
+                  appButtonHover
                   href="https://github.com/muhammadumairzafar"
                   target="_blank"
                   rel="noopener noreferrer"
-                >GitHub <span aria-hidden="true">↗</span></a>
+                ><span class="btn-fx__label">GitHub <span aria-hidden="true">↗</span></span></a>
                 <a
+                  appButtonHover
                   href="https://www.linkedin.com/in/umair-zafar-bab325438/"
                   target="_blank"
                   rel="noopener noreferrer"
-                >LinkedIn <span aria-hidden="true">↗</span></a>
-                <a href="tel:+923113650945">+92 311 365 0945</a>
+                ><span class="btn-fx__label">LinkedIn <span aria-hidden="true">↗</span></span></a>
+                <a appButtonHover href="tel:+923113650945"><span class="btn-fx__label">+92 311 365 0945</span></a>
               </nav>
             </div>
 
             <div class="contact__column contact__column--end">
               <span class="contact__label">Based in</span>
               <p class="contact__place">Pakistan · PKT (UTC+5)</p>
-              <button type="button" class="contact__top-link" (click)="backToTop()">
-                Back to top <span aria-hidden="true">↑</span>
+              <button type="button" class="contact__top-link" appButtonHover (click)="backToTop()">
+                <span class="btn-fx__label">Back to top <span aria-hidden="true">↑</span></span>
               </button>
             </div>
           </footer>
@@ -186,21 +193,22 @@ gsap.registerPlugin(ScrollTrigger);
         display: inline-flex;
         align-items: baseline;
         gap: 0.45em;
-        padding-bottom: 0.12em;
-        border-bottom: 1px solid rgba(236, 236, 229, 0.28);
+        padding: 0.42em 0.78em 0.46em;
+        border-radius: 999px;
+        background: #ecece5;
+        color: #0f0f0f;
         font-size: clamp(1.05rem, 3.3vw, 2.1rem);
         letter-spacing: -0.02em;
-        transition: border-color 0.25s ease;
+        --fx-fill: #0f0f0f;
+      }
+
+      .contact__mail .btn-fx__label {
+        align-items: baseline;
       }
 
       .contact__mail-arrow {
         display: inline-block;
         transition: transform 0.25s ease;
-      }
-
-      .contact__mail:hover,
-      .contact__mail:focus-visible {
-        border-color: rgba(236, 236, 229, 0.9);
       }
 
       .contact__mail:hover .contact__mail-arrow,
@@ -240,20 +248,23 @@ gsap.registerPlugin(ScrollTrigger);
       .contact__links {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.35rem 1.6rem;
+        gap: 0.15rem 0.35rem;
+        margin-left: -0.55rem;
         font-size: 0.95rem;
       }
 
       .contact__links a {
         display: inline-block;
-        padding: 0.1rem 0;
-        border-bottom: 1px solid transparent;
-        transition: border-color 0.2s ease, opacity 0.2s ease;
+        padding: 0.32rem 0.55rem;
+        border-radius: 999px;
+        color: #ecece5;
+        --fx-fill: #ecece5;
+        --fx-hover-color: #0f0f0f;
       }
 
-      .contact__links a:hover,
-      .contact__links a:focus-visible {
-        border-color: currentColor;
+      .contact__links .btn-fx__label,
+      .contact__top-link .btn-fx__label {
+        gap: 0.35em;
       }
 
       .contact__place {
@@ -262,20 +273,17 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .contact__top-link {
-        padding: 0;
+        margin-left: -0.55rem;
+        padding: 0.32rem 0.55rem;
         border: 0;
+        border-radius: 999px;
         background: none;
         color: #ecece5;
         font: inherit;
         font-size: 0.95rem;
         cursor: pointer;
-        border-bottom: 1px solid transparent;
-        transition: border-color 0.2s ease;
-      }
-
-      .contact__top-link:hover,
-      .contact__top-link:focus-visible {
-        border-color: currentColor;
+        --fx-fill: #ecece5;
+        --fx-hover-color: #0f0f0f;
       }
 
       /* ── Small print ─────────────────────────────────── */
@@ -337,7 +345,7 @@ gsap.registerPlugin(ScrollTrigger);
 
         .contact__links {
           flex-direction: column;
-          gap: 0.7rem;
+          gap: 0.3rem;
           font-size: 1.05rem;
         }
 
@@ -350,6 +358,7 @@ gsap.registerPlugin(ScrollTrigger);
         }
 
         .contact__top-link {
+          margin-left: 0;
           padding: 0.5rem 0.95rem;
           border: 1px solid rgba(236, 236, 229, 0.22);
           border-radius: 999px;

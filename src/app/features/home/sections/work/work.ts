@@ -12,9 +12,14 @@ import {
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import gsap from 'gsap';
 import { SmoothScrollService } from '../../../../core/services/smooth-scroll.service';
+import {
+  ProjectStageService,
+  type WorkStageHandle,
+} from '../../../../core/services/project-stage.service';
 import { WorkCarousel } from './work-carousel';
 import { WORK_PROJECTS } from './work-projects';
 import type { WorkProject } from './work-projects';
+import { ButtonHoverDirective } from '../../../../shared/button-hover/button-hover.directive';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -34,6 +39,7 @@ const clamp = (value: number, min: number, max: number) =>
 @Component({
   selector: 'app-work',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonHoverDirective],
   template: `
     <section class="work" id="work" #section aria-labelledby="work-title">
       <div class="work__stage" #stage>
@@ -41,7 +47,7 @@ const clamp = (value: number, min: number, max: number) =>
 
         <h2 class="work__sr" id="work-title">Selected work</h2>
 
-        <div class="work__ui">
+        <div class="work__ui" [class.is-hidden]="projectOpen()">
           <header class="work__top">
           </header>
 
@@ -84,12 +90,15 @@ const clamp = (value: number, min: number, max: number) =>
                 <button
                   type="button"
                   class="work__arrow"
+                  appButtonHover
                   (click)="prev()"
                   aria-label="Previous project"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
+                  <span class="btn-fx__label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                  </span>
                 </button>
 
                 <div class="work__ticker" #ticker aria-hidden="true">
@@ -101,12 +110,15 @@ const clamp = (value: number, min: number, max: number) =>
                 <button
                   type="button"
                   class="work__arrow"
+                  appButtonHover
                   (click)="next()"
                   aria-label="Next project"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
+                  <span class="btn-fx__label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </span>
                 </button>
               </div>
             </div>
@@ -177,6 +189,12 @@ const clamp = (value: number, min: number, max: number) =>
         clamp(1.25rem, 3vw, 2.75rem)
         clamp(1.35rem, 3.6vh, 2.5rem);
       pointer-events: none;
+      transition: opacity 0.35s ease 0.05s;
+    }
+
+    .work__ui.is-hidden {
+      opacity: 0;
+      transition: opacity 0.2s ease;
     }
 
     /* ── Top row ───────────────────────────────────────────── */
@@ -324,10 +342,16 @@ const clamp = (value: number, min: number, max: number) =>
       background: transparent;
       color: inherit;
       cursor: pointer;
+      --fx-fill: #0f0f0f;
       transition:
         background-color 0.25s ease,
         transform 0.2s ease;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    .work__arrow .btn-fx__label {
+      display: grid;
+      place-items: center;
     }
 
     .work__arrow:hover {
@@ -458,7 +482,7 @@ const clamp = (value: number, min: number, max: number) =>
     }
   `],
 })
-export class WorkComponent implements AfterViewInit, OnDestroy {
+export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle {
   @ViewChild('section', { static: true }) private sectionRef!: ElementRef<HTMLElement>;
   @ViewChild('stage', { static: true }) private stageRef!: ElementRef<HTMLElement>;
   @ViewChild('canvasHost', { static: true }) private canvasHostRef!: ElementRef<HTMLElement>;
@@ -500,7 +524,11 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
   constructor(
     private readonly zone: NgZone,
     private readonly smoothScroll: SmoothScrollService,
+    private readonly stageService: ProjectStageService,
   ) {}
+
+  /** Hide the carousel chrome while a card is expanded into a case study. */
+  readonly projectOpen = computed(() => this.stageService.activeProject() !== null);
 
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
@@ -520,9 +548,14 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
           onActiveChange: (index) => this.zone.run(() => this.active.set(index)),
           onProgress: (progress) => this.paintProgress(progress),
           onSelect: (index) => this.scrollToProgress(this.progressForIndex(index)),
-          onOpen: (project) => this.openProject(project),
+          onOpen: (project, index, uv) =>
+            this.zone.run(() => this.openProject(project, index, uv)),
+          onClosed: () =>
+            this.zone.run(() => this.stageService.handleEngineClosed()),
         },
       );
+
+      this.stageService.registerStage(this);
 
       this.bindInteractions(stage);
       this.initScroll();
@@ -532,6 +565,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stageService.unregisterStage(this);
     this.progressTrigger?.kill();
     this.prepareObserver?.disconnect();
     this.engine?.dispose();
@@ -546,6 +580,53 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
 
   next(): void {
     this.stepBy(1);
+  }
+
+  // ── case-study stage handle ────────────────────────────────
+
+  expand(
+    index: number,
+    uv: { x: number; y: number } | null,
+    animate: boolean,
+  ): void {
+    this.engine?.expand(index, uv, animate);
+  }
+
+  collapse(animate: boolean): void {
+    this.engine?.collapse(animate);
+  }
+
+  swapExpanded(index: number): void {
+    this.jumpToProgress(this.progressForIndex(index));
+    this.engine?.swapExpanded(index);
+  }
+
+  revealProject(index: number): void {
+    ScrollTrigger.refresh();
+    this.jumpToProgress(this.progressForIndex(index));
+  }
+
+  syncToScroll(): void {
+    const range = this.initRange();
+    const progress =
+      range.end > range.start
+        ? clamp((this.smoothScroll.scrollTop - range.start) / (range.end - range.start), 0, 1)
+        : 0;
+    this.engine?.setProgress(progress);
+    this.engine?.snapToProgress(progress);
+    this.paintProgress(progress);
+  }
+
+  private jumpToProgress(progress: number): void {
+    const clamped = clamp(progress, 0, 1);
+    const range = this.initRange();
+    this.smoothScroll.scrollTo(
+      range.start + clamped * (range.end - range.start),
+      { immediate: true },
+    );
+    this.engine?.setProgress(clamped);
+    this.engine?.snapToProgress(clamped);
+    this.paintProgress(clamped);
   }
 
   // ── scroll wiring ──────────────────────────────────────────
@@ -567,10 +648,12 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
       // that spacer is in place — otherwise it caches the un-pinned offset
       // (reads as progress 1 the moment the section arrives).
       refreshPriority: -1,
-      onUpdate: (self) => this.engine?.setProgress(self.progress),
+      // Drive from the section's live position so the carousel stays on the
+      // first slide until the sticky stage has reached the top of the screen.
+      onUpdate: () => this.engine?.setProgress(this.scrollProgress()),
     });
 
-    this.engine?.setProgress(this.progressTrigger.progress);
+    this.engine?.setProgress(this.scrollProgress());
 
     window.addEventListener('load', this.onRefresh);
     document.fonts?.ready.then(this.onRefresh).catch(() => undefined);
@@ -596,6 +679,13 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
       { rootMargin: '1200px 0px 1200px 0px' },
     );
     this.prepareObserver.observe(this.sectionRef.nativeElement);
+  }
+
+  private scrollProgress(): number {
+    const section = this.sectionRef.nativeElement;
+    const rect = section.getBoundingClientRect();
+    const range = Math.max(1, section.offsetHeight - window.innerHeight);
+    return clamp(-rect.top / range, 0, 1);
   }
 
   private initRange(): { start: number; end: number } {
@@ -655,6 +745,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
   private onPointerDown = (event: PointerEvent): void => {
     if (this.dragPointerId !== null) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (this.stageService.phase() !== 'idle') return;
     if (!this.isPinned()) return;
 
     const target = event.target as Element | null;
@@ -767,6 +858,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (this.stageService.phase() !== 'idle') return;
 
     const target = event.target as HTMLElement | null;
     if (
@@ -810,9 +902,11 @@ export class WorkComponent implements AfterViewInit, OnDestroy {
     this.arcRef.nativeElement.style.strokeDasharray = fill;
   }
 
-  private openProject(project: WorkProject): void {
-    if (project.url) {
-      window.open(project.url, '_blank', 'noopener,noreferrer');
-    }
+  private openProject(
+    project: WorkProject,
+    index: number,
+    uv: { x: number; y: number } | null,
+  ): void {
+    this.stageService.openFromCard(project, index, uv);
   }
 }

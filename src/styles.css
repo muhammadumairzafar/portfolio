@@ -7,6 +7,7 @@
   --color-pill-bg: #0f0f0f;
   --color-pill-fg: #ffffff;
   --font-sans: "Inter", system-ui, sans-serif;
+  --project-bg: #f7f7f7;
 }
 
 *,
@@ -72,5 +73,118 @@ body::after {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* While a project case study covers the page, the custom scroll-progress
+   bars belong to the page behind it and must not bleed over the overlay. */
+html.project-open {
+  overscroll-behavior: none;
+}
+
+html.project-open body {
+  overscroll-behavior: none;
+}
+
+html.project-open body::before,
+html.project-open body::after {
+  display: none;
+}
+
+/* The site chrome stays behind the case-study overlay; hide it while a
+   project is open so it can never bleed through the blend-mode header. */
+html.project-open .navbar {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* From Uiverse.io by shah1345 - https://uiverse.io/shah1345/spicy-liger-32
+   MIT License, Copyright (c) shah1345 (Shah Newaz) */
+
+/* ── Shared button hover animation ───────────────────────────────────────
+   Only the hover effect from the Uiverse button above: two offset
+   ellipses rise from below the button, sweep across it in --fx-fill and
+   turn the label white. The resting look of each button stays untouched
+   in its component styles. */
+.btn-fx {
+  --fx-fill: #009087;
+  --fx-hover-color: #ffffff;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  transition: color 0.2s ease-in, border-color 0.2s ease-in;
+}
+
+.btn-fx::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) scaleY(1) scaleX(1.25);
+  top: 100%;
+  width: 140%;
+  height: 180%;
+  background-color: rgba(0, 0, 0, 0.05);
+  border-radius: 50%;
+  display: block;
+  transition: all 0.5s 0.1s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-fx::after {
+  content: '';
+  position: absolute;
+  left: 55%;
+  transform: translateX(-50%) scaleY(1) scaleX(1.45);
+  top: 180%;
+  width: 160%;
+  height: 190%;
+  background-color: var(--fx-fill);
+  border-radius: 50%;
+  display: block;
+  transition: all 0.5s 0.1s cubic-bezier(0.55, 0, 0.1, 1);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.btn-fx.btn-fx.btn-fx:hover,
+.btn-fx.btn-fx.btn-fx:focus-visible,
+.btn-fx.btn-fx.btn-fx.is-fx-active {
+  color: var(--fx-hover-color);
+  border-color: var(--fx-fill);
+}
+
+.btn-fx.btn-fx.btn-fx:hover::before,
+.btn-fx.btn-fx.btn-fx:focus-visible::before,
+.btn-fx.btn-fx.btn-fx.is-fx-active::before {
+  top: -35%;
+  background-color: var(--fx-fill);
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-fx.btn-fx.btn-fx:hover::after,
+.btn-fx.btn-fx.btn-fx:focus-visible::after,
+.btn-fx.btn-fx.btn-fx.is-fx-active::after {
+  top: -45%;
+  background-color: var(--fx-fill);
+  transform: translateX(-50%) scaleY(1.3) scaleX(0.8);
+}
+
+.btn-fx__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-fx,
+  .btn-fx::before,
+  .btn-fx::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
 }
 

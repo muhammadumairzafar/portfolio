@@ -13,8 +13,18 @@ export interface SmoothScrollToOptions {
 @Injectable({ providedIn: 'root' })
 export class SmoothScrollService implements OnDestroy {
   private lenis!: Lenis;
+  private readonly tick = (time: number) => {
+    this.lenis?.raf(time * 1000);
+  };
 
   init(): void {
+    // The page owns its scroll position (Lenis + carousel transitions), so the
+    // browser must not restore an older scroll offset underneath a closing
+    // case study before the card has folded back into its slot.
+    if ('scrollRestoration' in history) {
+      history.scrollRestoration = 'manual';
+    }
+
     this.lenis = new Lenis({
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -23,15 +33,23 @@ export class SmoothScrollService implements OnDestroy {
     // Tie Lenis into GSAP ticker and notify ScrollTrigger on every scroll
     // update so pinned/sticky triggers never drift out of sync.
     this.lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((time) => {
-      this.lenis.raf(time * 1000);
-    });
+    gsap.ticker.add(this.tick);
     gsap.ticker.lagSmoothing(0);
   }
 
   /** Current animated scroll position, in pixels. */
   get scrollTop(): number {
     return this.lenis?.scroll ?? window.scrollY;
+  }
+
+  /** Freeze the page behind an overlay (e.g. the project detail view). */
+  stop(): void {
+    this.lenis?.stop();
+  }
+
+  /** Release the page after the overlay closes. */
+  start(): void {
+    this.lenis?.start();
   }
 
   /**
@@ -51,7 +69,7 @@ export class SmoothScrollService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    gsap.ticker.remove(this.tick);
     this.lenis?.destroy();
-    gsap.ticker.remove(() => {});
   }
 }

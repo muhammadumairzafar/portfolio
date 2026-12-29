@@ -5,5 +5,16 @@ export const routes: Routes = [
     path: '',
     loadComponent: () =>
       import('./features/home/home').then((m) => m.HomeComponent),
+    data: { keepHome: true },
+  },
+  {
+    path: 'projects/:slug',
+    loadComponent: () =>
+      import('./features/home/home').then((m) => m.HomeComponent),
+    data: { keepHome: true },
+  },
+  {
+    path: '**',
+    redirectTo: '',
   },
 ];

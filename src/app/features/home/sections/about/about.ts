@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ButtonHoverDirective } from '../../../../shared/button-hover/button-hover.directive';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -29,6 +30,7 @@ gsap.registerPlugin(ScrollTrigger);
 @Component({
   selector: 'app-about',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonHoverDirective],
   template: `
     <section class="about" id="about" #aboutSection aria-labelledby="about-title">
       <div class="about__stage" #stage>
@@ -188,11 +190,14 @@ gsap.registerPlugin(ScrollTrigger);
               </p>
               <a
                 class="stripe__cta"
+                appButtonHover
                 href="https://mail.google.com/mail/?view=cm&fs=1&to=fareumair7@gmail.com"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Get in touch <span aria-hidden="true">↗</span>
+                <span class="btn-fx__label">
+                  Get in touch <span aria-hidden="true">↗</span>
+                </span>
               </a>
             </div>
             <ul class="stripe__contact-list">
@@ -484,16 +489,18 @@ gsap.registerPlugin(ScrollTrigger);
 
       .stripe__cta {
         align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
         margin-top: clamp(0.6rem, 2vh, 1.2rem);
-        font-size: clamp(0.62rem, 0.76vw, 0.74rem);
+        padding: 0.52em 0.95em;
+        border-radius: 999px;
+        background: #ecece5;
+        color: var(--color-fg);
+        font-size: clamp(0.64rem, 0.8vw, 0.78rem);
+        font-weight: 500;
         letter-spacing: 0.01em;
-        padding-bottom: 0.15rem;
-        border-bottom: 1px solid var(--color-fg);
-        transition: opacity 0.2s ease;
-      }
-
-      .stripe__cta:hover {
-        opacity: 0.5;
+        --fx-fill: var(--color-fg);
       }
 
       /* ── Focus services list ────────────────────────── */

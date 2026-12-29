@@ -10,7 +10,13 @@ export interface WorkCarouselEvents {
   /** A side card was clicked while the carousel is idle. */
   onSelect?: (index: number) => void;
   /** The centred card was activated. */
-  onOpen?: (project: WorkProject) => void;
+  onOpen?: (
+    project: WorkProject,
+    index: number,
+    uv: { x: number; y: number } | null,
+  ) => void;
+  /** The expanded card has folded back into its carousel slot. */
+  onClosed?: () => void;
 }
 
 interface Slide {
@@ -19,6 +25,18 @@ interface Slide {
   project: WorkProject;
   texture: THREE.Texture | null;
   cover: { x: number; y: number; ox: number; oy: number };
+  fullCover: { x: number; y: number; ox: number; oy: number };
+}
+
+interface MeshTransform {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  scaleX: number;
+  scaleY: number;
+  curve: number;
+  dim: number;
 }
 
 interface ScratchTransform {
@@ -80,6 +98,13 @@ const CFG = {
   chroma: 0.0012,
   chromaMax: 0.008,
   curveFactor: 0.0006,
+  // Card → case-study expansion (timings mirror the reference site).
+  heroOpenDuration: 0.75,
+  heroCloseDuration: 0.375,
+  heroCoverOvershoot: 1.05,
+  heroPull: 50,
+  heroEdgeSmoothing: 0.085,
+  heroLerp: 0.6,
 } as const;
 
 const clamp = (value: number, min: number, max: number) =>
@@ -154,6 +179,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uLightPos;
   uniform vec3 uLightColor;
   uniform vec3 uBgColor;
+  uniform vec3 uProjectBg;
+  uniform float uBlackout;
 
   varying vec2 vUv;
   varying vec3 vWorldPos;
@@ -187,7 +214,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     color += uLightColor * light * uLightIntensity;
 
     float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
-    vec3 finalColor = mix(uBgColor, color, uContentAlpha) + dither;
+    vec3 baseColor = mix(uBgColor, color, uContentAlpha);
+    // Fade the expanding card to the case-study backdrop, then back to the
+    // image as it folds into its slot.
+    vec3 finalColor = mix(baseColor, uProjectBg, uBlackout) + dither;
     float alpha = mix(uBgOpacity, 1.0, uContentAlpha);
 
     // Rounded rectangle in local slide units (1 unit == 1 CSS pixel).
@@ -289,6 +319,28 @@ export class WorkCarousel {
   private resizeObserver?: ResizeObserver;
   private arcTween?: gsap.core.Tween;
 
+  // ── card ⇄ case-study expansion ─────────────────────────────
+  private transitionIndex: number | null = null;
+  private closing = false;
+  private closeNotified = false;
+  private heroOpenAmount = 0;
+  private heroTween?: gsap.core.Tween;
+  private closeSettleTimer = 0;
+  private edgeProgress = 0;
+  private readonly pullOrigin = { x: 0.5, y: 0.5 };
+  private readonly projectBg = new THREE.Vector3(247 / 255, 247 / 255, 247 / 255);
+  private readonly transitionStart: MeshTransform = {
+    x: 0, y: 0, z: 0, rotY: 0, scaleX: 1, scaleY: 1, curve: 0, dim: 1,
+  };
+  private readonly transitionState = {
+    x: 0, y: 0, z: 0, rotY: 0, scaleX: 1, scaleY: 1, curve: 0, dim: 1,
+    wrap: 1, pull: 0,
+  };
+  private readonly coverScratch = {
+    x: 0, y: 0, z: 0, rotY: 0, scaleX: 1, scaleY: 1, curve: 0, dim: 1,
+  };
+  private closeSnapshot: (MeshTransform & { wrap: number; pull: number }) | null = null;
+
   constructor(
     host: HTMLElement,
     stage: HTMLElement,
@@ -299,6 +351,9 @@ export class WorkCarousel {
     this.stage = stage;
     this.projects = projects;
     this.events = events;
+
+    const projectBg = this.readCssColor('--project-bg');
+    if (projectBg) this.projectBg.set(...projectBg);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -423,6 +478,166 @@ export class WorkCarousel {
     }, 150);
   }
 
+  // ── card expansion / collapse ───────────────────────────────
+
+  /** Expand a slide into the full-viewport holder cover. */
+  expand(
+    index: number,
+    uv: { x: number; y: number } | null,
+    animate: boolean,
+  ): void {
+    const slide = this.slides[index];
+    if (!slide) return;
+    if (this.transitionIndex !== null && this.transitionIndex !== index) {
+      this.releaseTransition();
+    }
+
+    this.transitionIndex = index;
+    this.closing = false;
+    this.closeNotified = false;
+    this.closeSnapshot = null;
+    this.heroTween?.kill();
+    this.heroTween = undefined;
+
+    const mesh = slide.mesh;
+    const uniforms = slide.uniforms;
+    const start = {
+      x: mesh.position.x,
+      y: mesh.position.y,
+      z: mesh.position.z,
+      rotY: mesh.rotation.y,
+      scaleX: mesh.scale.x,
+      scaleY: mesh.scale.y,
+      curve: uniforms['uCurve'].value as number,
+      dim: uniforms['uDim'].value as number,
+    };
+    Object.assign(this.transitionStart, start);
+    Object.assign(this.transitionState, start, {
+      wrap: uniforms['uWrapAmount'].value as number,
+      pull: 0,
+    });
+
+    this.pullOrigin.x = uv?.x ?? 0.5;
+    this.pullOrigin.y = uv?.y ?? 0.5;
+    this.edgeProgress = this.heroOpenAmount;
+    this.hoveredIndex = null;
+    this.setCursor('');
+
+    if (!animate || this.reducedMotion) {
+      this.heroOpenAmount = 1;
+      this.edgeProgress = 1;
+      this.closing = false;
+      this.snapTransitionToCover();
+      return;
+    }
+
+    const { heroOpenDuration } = CFG;
+    const state = { v: this.heroOpenAmount };
+    this.heroTween = gsap.to(state, {
+      v: 1,
+      duration: heroOpenDuration,
+      ease: 'expo.out',
+      onUpdate: () => {
+        this.heroOpenAmount = state.v;
+      },
+    });
+  }
+
+  /** Fold the expanded slide back into the slot it came from. */
+  collapse(animate: boolean): void {
+    if (this.transitionIndex === null) {
+      this.events.onClosed?.();
+      return;
+    }
+    if (this.closing) return;
+
+    const index = this.transitionIndex;
+    this.closing = true;
+    this.closeNotified = false;
+    this.heroTween?.kill();
+    this.heroTween = undefined;
+
+    this.computeTransform(index, 0, this.scratch);
+    this.closeSnapshot = {
+      x: this.scratch.x,
+      y: 0,
+      z: this.scratch.z,
+      rotY: this.scratch.rotY,
+      scaleX: this.scratch.scaleX,
+      scaleY: this.scratch.scaleY,
+      curve: this.scratch.curve,
+      dim: this.scratch.dim,
+      wrap: 1,
+      pull: 0,
+    };
+
+    const from = this.heroOpenAmount;
+    if (!animate || this.reducedMotion || from <= 0.0001) {
+      this.heroOpenAmount = 0;
+      this.edgeProgress = 0;
+      this.snapTransitionToSnapshot(this.closeSnapshot);
+      this.finishCollapse();
+      return;
+    }
+
+    const state = { v: from };
+    this.heroTween = gsap.to(state, {
+      v: 0,
+      duration: Math.max(0.05, CFG.heroCloseDuration * from),
+      ease: 'expo.out',
+      onUpdate: () => {
+        this.heroOpenAmount = state.v;
+      },
+      onComplete: () => {
+        this.heroOpenAmount = 0;
+        // The frame loop normally settles first; this guards against a hidden
+        // or throttled frame loop leaving the overlay mounted forever.
+        window.clearTimeout(this.closeSettleTimer);
+        this.closeSettleTimer = window.setTimeout(() => {
+          if (this.closing && this.closeSnapshot) {
+            this.snapTransitionToSnapshot(this.closeSnapshot);
+            this.finishCollapse();
+          }
+        }, 220);
+      },
+    });
+  }
+
+  /** Swap which slide is expanded while the case study is already open. */
+  swapExpanded(index: number): void {
+    const slide = this.slides[index];
+    if (!slide) return;
+    const same = this.transitionIndex === index;
+    this.heroTween?.kill();
+    this.heroTween = undefined;
+    this.closing = false;
+    this.closeNotified = false;
+    this.closeSnapshot = null;
+    this.transitionIndex = index;
+    this.heroOpenAmount = 1;
+    this.edgeProgress = 1;
+    this.pullOrigin.x = 0.5;
+    this.pullOrigin.y = 0.5;
+
+    if (!same) {
+      Object.assign(this.transitionStart, this.holderCoverTarget());
+    }
+    Object.assign(this.transitionState, this.holderCoverTarget(), {
+      wrap: 0,
+      pull: 0,
+    });
+    this.snapTransitionToCover();
+  }
+
+  /** Jump the carousel (and its easing target) to a progress immediately. */
+  snapToProgress(progress: number): void {
+    const clamped = clamp(progress, 0, 1);
+    this.target = -clamped * this.travel;
+    this.pos = this.target;
+    this.prevPos = this.pos;
+    this.velocity = 0;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -432,6 +647,8 @@ export class WorkCarousel {
     cancelAnimationFrame(this.warmRaf);
     cancelAnimationFrame(this.uploadRaf);
     this.arcTween?.kill();
+    this.heroTween?.kill();
+    window.clearTimeout(this.closeSettleTimer);
 
     this.visibilityObserver?.disconnect();
     this.resizeObserver?.disconnect();
@@ -508,7 +725,11 @@ export class WorkCarousel {
     this.totalArcRad = THREE.MathUtils.degToRad(CFG.totalArcDeg);
     this.halfArcRad = this.totalArcRad / 2;
     this.loopWidth = this.projects.length * this.spacing;
-    this.radiusX = this.loopWidth / this.totalArcRad;
+    // Keep the arc radius matched to a six-card collection even when there are
+    // fewer projects, so the centred card stays large and the side cards keep
+    // their open, expanded spread instead of curling in tightly.
+    const arcSlides = Math.max(this.projects.length, 6);
+    this.radiusX = (arcSlides * this.spacing) / this.totalArcRad;
     this.radiusZ = this.radiusX * CFG.radiusZRatio;
     this.ovalRatio = this.radiusZ / this.radiusX;
 
@@ -535,6 +756,10 @@ export class WorkCarousel {
       slide.uniforms['uCornerRadius'].value = cornerRadius;
       slide.uniforms['uLightRadius'].value = this.lightRadius;
       this.refreshCover(slide);
+    }
+
+    if (this.transitionIndex !== null && !this.closing && this.heroOpenAmount > 0.999) {
+      this.snapTransitionToCover();
     }
   }
 
@@ -568,6 +793,7 @@ export class WorkCarousel {
         project,
         texture: null,
         cover: { x: 1, y: 1, ox: 0, oy: 0 },
+        fullCover: { x: 1, y: 1, ox: 0, oy: 0 },
       };
       this.slides.push(slide);
 
@@ -673,6 +899,8 @@ export class WorkCarousel {
       uLightIntensity: { value: CFG.lightIntensity },
       uLightRadius: { value: this.lightRadius },
       uBgColor: { value: new THREE.Vector3(...this.readBgColor()) },
+      uProjectBg: { value: this.projectBg.clone() },
+      uBlackout: { value: 0 },
       uBgOpacity: { value: CFG.bgOpacity },
       uContentAlpha: { value: 0 },
     };
@@ -709,8 +937,39 @@ export class WorkCarousel {
       slide.cover = { x: 1, y: scale, ox: 0, oy: (1 - scale) / 2 };
     }
 
+    // Full-viewport cover for the expanded card, so the photo fills the screen
+    // without stretching once the card stretches past its landscape aspect.
+    const viewAspect = this.width / Math.max(1, this.height);
+    if (imageAspect > viewAspect) {
+      const scale = viewAspect / imageAspect;
+      slide.fullCover = { x: scale, y: 1, ox: (1 - scale) / 2, oy: 0 };
+    } else {
+      const scale = imageAspect / viewAspect;
+      slide.fullCover = { x: 1, y: scale, ox: 0, oy: (1 - scale) / 2 };
+    }
+
     (slide.uniforms['uCoverScale'].value as THREE.Vector2).set(slide.cover.x, slide.cover.y);
     (slide.uniforms['uCoverOffset'].value as THREE.Vector2).set(slide.cover.ox, slide.cover.oy);
+  }
+
+  private readCssColor(variable: string): [number, number, number] | null {
+    const raw = getComputedStyle(document.documentElement)
+      .getPropertyValue(variable)
+      .trim();
+    const hex = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      const value = hex[1].length === 3
+        ? hex[1].split('').map((c) => c + c).join('')
+        : hex[1];
+      return [
+        parseInt(value.slice(0, 2), 16) / 255,
+        parseInt(value.slice(2, 4), 16) / 255,
+        parseInt(value.slice(4, 6), 16) / 255,
+      ];
+    }
+    const rgb = raw.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+    if (rgb) return [+rgb[1] / 255, +rgb[2] / 255, +rgb[3] / 255];
+    return null;
   }
 
   /**
@@ -861,7 +1120,7 @@ export class WorkCarousel {
   };
 
   private onClick = (event: MouseEvent): void => {
-    if (this.suppressClick || this.dragging) return;
+    if (this.suppressClick || this.dragging || this.transitionIndex !== null) return;
     const target = event.target as Element | null;
     if (target?.closest('button, a')) return;
 
@@ -881,7 +1140,8 @@ export class WorkCarousel {
     const project = hits[0].object.userData['project'] as WorkProject;
 
     if (index === this.activeIndex) {
-      this.events.onOpen?.(project);
+      const uv = hits[0].uv;
+      this.events.onOpen?.(project, index, uv ? { x: uv.x, y: uv.y } : null);
       return;
     }
     this.events.onSelect?.(index);
@@ -933,7 +1193,8 @@ export class WorkCarousel {
     const dt = Math.min((time - this.lastTime) / 1000, 0.05) || 1 / 60;
     this.lastTime = time;
 
-    if (!this.isVisible || document.hidden) return;
+    if (document.hidden) return;
+    if (!this.isVisible && this.transitionIndex === null) return;
 
     const smoothing = this.reducedMotion ? 1 : easeTo(CFG.smoothing, dt);
     this.pos += (this.target - this.pos) * smoothing;
@@ -949,10 +1210,15 @@ export class WorkCarousel {
 
     if (!this.touchLayout && !this.reducedMotion) {
       const tiltEase = easeTo(CFG.smoothing, dt);
-      this.tiltX += (this.tiltTargetX - this.tiltX) * tiltEase;
-      this.tiltY += (this.tiltTargetY - this.tiltY) * tiltEase;
-      this.lightX += (this.lightTargetX - this.lightX) * tiltEase;
-      this.lightY += (this.lightTargetY - this.lightY) * tiltEase;
+      const expanded = this.heroOpenAmount > 0.5;
+      const tiltTargetX = expanded ? 0 : this.tiltTargetX;
+      const tiltTargetY = expanded ? 0 : this.tiltTargetY;
+      const lightTargetX = expanded ? 0 : this.lightTargetX;
+      const lightTargetY = expanded ? 0 : this.lightTargetY;
+      this.tiltX += (tiltTargetX - this.tiltX) * tiltEase;
+      this.tiltY += (tiltTargetY - this.tiltY) * tiltEase;
+      this.lightX += (lightTargetX - this.lightX) * tiltEase;
+      this.lightY += (lightTargetY - this.lightY) * tiltEase;
       this.camera.position.x = this.tiltX;
       this.camera.position.y = this.tiltY;
       this.camera.lookAt(0, 0, 0);
@@ -967,7 +1233,14 @@ export class WorkCarousel {
   };
 
   private updateHover(dt: number): void {
-    if (this.touchLayout || !this.hasPointer || this.dragging || this.reducedMotion) {
+    if (
+      this.touchLayout ||
+      !this.hasPointer ||
+      this.dragging ||
+      this.reducedMotion ||
+      this.transitionIndex !== null ||
+      this.heroOpenAmount > 0.01
+    ) {
       if (!this.dragging) this.setCursor('');
       this.hoveredIndex = null;
       return;
@@ -996,23 +1269,36 @@ export class WorkCarousel {
 
   private renderSlides(dt: number, velocity: number): void {
     const hoverEase = easeTo(CFG.hoverSmoothing, dt);
+    const heroAlpha = 1 - clamp(this.heroOpenAmount, 0, 1);
+    const baseCorner = Math.max(CFG.cornerRadiusMin, this.slideWidth * CFG.cornerRadiusFactor);
 
     for (let index = 0; index < this.slides.length; index++) {
       const slide = this.slides[index];
       const mesh = slide.mesh;
       this.computeTransform(index, velocity, this.scratch);
 
+      if (index === this.transitionIndex) {
+        this.updateTransition(dt, velocity);
+        continue;
+      }
+
       mesh.position.set(this.scratch.x, 0, this.scratch.z);
       mesh.rotation.y = this.scratch.rotY;
       mesh.scale.set(this.scratch.scaleX, this.scratch.scaleY, 1);
+      mesh.renderOrder = 0;
 
       const uniforms = slide.uniforms;
+      const alpha = this.scratch.alpha * heroAlpha;
       uniforms['uCurve'].value = this.scratch.curve;
       uniforms['uDim'].value = this.scratch.dim;
       uniforms['uVelocity'].value = velocity;
       uniforms['uWrapAmount'].value = 1;
-      uniforms['uAlpha'].value = this.scratch.alpha;
-      mesh.visible = this.scratch.alpha > CFG.alphaCutoff;
+      uniforms['uAlpha'].value = alpha;
+      uniforms['uBlackout'].value = 0;
+      uniforms['uCornerRadius'].value = baseCorner;
+      (uniforms['uCoverScale'].value as THREE.Vector2).set(slide.cover.x, slide.cover.y);
+      (uniforms['uCoverOffset'].value as THREE.Vector2).set(slide.cover.ox, slide.cover.oy);
+      mesh.visible = alpha > CFG.alphaCutoff;
 
       const pullTarget = !this.touchLayout && this.hoveredIndex === index ? CFG.hoverPull : 0;
       this.hoverPull[index] += (pullTarget - this.hoverPull[index]) * hoverEase;
@@ -1023,6 +1309,183 @@ export class WorkCarousel {
         this.hoverOriginY[index],
       );
     }
+  }
+
+  // ── expansion internals ─────────────────────────────────────
+
+  private holderCoverTarget(): MeshTransform {
+    const fovRad = THREE.MathUtils.degToRad(CFG.fov);
+    const visibleHeight = 2 * this.cameraDistance * Math.tan(fovRad / 2);
+    const overshoot = CFG.heroCoverOvershoot;
+    return {
+      x: 0,
+      y: 0,
+      z: 0,
+      rotY: 0,
+      scaleX: (visibleHeight * this.camera.aspect * overshoot) / this.slideWidth,
+      scaleY: (visibleHeight * overshoot) / this.slideHeight,
+      curve: 0,
+      dim: 1,
+    };
+  }
+
+  private snapTransitionToCover(): void {
+    const cover = this.holderCoverTarget();
+    Object.assign(this.transitionState, cover, {
+      wrap: this.closing ? 1 : 0,
+      pull: 0,
+    });
+    this.edgeProgress = this.heroOpenAmount;
+  }
+
+  private snapTransitionToSnapshot(
+    snapshot: MeshTransform & { wrap: number; pull: number },
+  ): void {
+    Object.assign(this.transitionState, snapshot);
+    this.edgeProgress = this.heroOpenAmount;
+  }
+
+  private releaseTransition(): void {
+    window.clearTimeout(this.closeSettleTimer);
+    this.closeSettleTimer = 0;
+    this.transitionIndex = null;
+    this.closing = false;
+    this.closeNotified = false;
+    this.closeSnapshot = null;
+    this.heroOpenAmount = 0;
+    this.edgeProgress = 0;
+    this.heroTween?.kill();
+    this.heroTween = undefined;
+  }
+
+  private finishCollapse(): void {
+    if (this.transitionIndex === null || this.closeNotified) return;
+    this.closeNotified = true;
+    window.clearTimeout(this.closeSettleTimer);
+    this.closeSettleTimer = 0;
+    this.transitionIndex = null;
+    this.closing = false;
+    this.closeSnapshot = null;
+    this.heroOpenAmount = 0;
+    this.edgeProgress = 0;
+    this.hoverPull[this.activeIndex] = 0;
+    this.events.onClosed?.();
+  }
+
+  private updateTransition(dt: number, speed: number): void {
+    const index = this.transitionIndex;
+    if (index === null) return;
+    const slide = this.slides[index];
+    if (!slide) return;
+
+    const state = this.transitionState;
+    const cover = this.holderCoverTarget();
+    const target = this.coverScratch;
+
+    if (this.closing && this.closeSnapshot) {
+      const snap = this.closeSnapshot;
+      const amount = clamp(this.heroOpenAmount, 0, 1);
+      target.x = lerp(snap.x, cover.x, amount);
+      target.y = lerp(snap.y, cover.y, amount);
+      target.z = lerp(snap.z, cover.z, amount);
+      target.rotY = snap.rotY;
+      target.scaleX = lerp(snap.scaleX, cover.scaleX, amount);
+      target.scaleY = lerp(snap.scaleY, cover.scaleY, amount);
+      target.curve = snap.curve;
+      target.dim = snap.dim;
+    } else {
+      const start = this.transitionStart;
+      const amount = clamp(this.heroOpenAmount, 0, 1);
+      target.x = lerp(start.x, cover.x, amount);
+      target.y = lerp(start.y, cover.y, amount);
+      target.z = lerp(start.z, cover.z, amount);
+      target.rotY = 0;
+      target.scaleX = lerp(start.scaleX, cover.scaleX, amount);
+      target.scaleY = lerp(start.scaleY, cover.scaleY, amount);
+      target.curve = 0;
+      target.dim = 1;
+    }
+
+    const wrapTarget = this.closing ? 1 : 0;
+    const velocityTarget = this.closing ? 0 : speed;
+
+    const k = this.reducedMotion ? 1 : easeTo(CFG.heroLerp, dt);
+    state.x += (target.x - state.x) * k;
+    state.y += (target.y - state.y) * k;
+    state.z += (target.z - state.z) * k;
+    state.rotY += (target.rotY - state.rotY) * k;
+    state.scaleX += (target.scaleX - state.scaleX) * k;
+    state.scaleY += (target.scaleY - state.scaleY) * k;
+    state.curve += (target.curve - state.curve) * k;
+    state.dim += (target.dim - state.dim) * k;
+    state.wrap += (wrapTarget - state.wrap) * k;
+    state.pull += (velocityTarget - state.pull) * k;
+
+    const edgeEase = this.reducedMotion ? 1 : easeTo(CFG.heroEdgeSmoothing, dt);
+    this.edgeProgress += (this.heroOpenAmount - this.edgeProgress) * edgeEase;
+    let pull = (this.heroOpenAmount - this.edgeProgress) * CFG.heroPull;
+    if (Math.abs(this.heroOpenAmount - this.edgeProgress) < 0.01) {
+      this.edgeProgress = this.heroOpenAmount;
+      pull = 0;
+    }
+
+    if (this.closing && this.heroOpenAmount <= 0.0005 && this.closeSnapshot) {
+      const snap = this.closeSnapshot;
+      const settled =
+        Math.abs(snap.x - state.x) < 0.15 &&
+        Math.abs(snap.z - state.z) < 0.15 &&
+        Math.abs(snap.rotY - state.rotY) < 0.0015 &&
+        Math.abs(1 - state.wrap) < 0.002 &&
+        Math.abs(snap.curve - state.curve) < 0.002 &&
+        Math.abs(snap.dim - state.dim) < 0.002 &&
+        Math.abs(snap.scaleX - state.scaleX) < 0.002 &&
+        Math.abs(snap.scaleY - state.scaleY) < 0.002 &&
+        Math.abs(pull) < 0.05;
+      if (settled) {
+        this.snapTransitionToSnapshot(snap);
+        this.finishCollapse();
+        return;
+      }
+    }
+
+    const mesh = slide.mesh;
+    mesh.position.set(state.x, state.y, state.z);
+    mesh.rotation.y = state.rotY;
+    mesh.scale.set(state.scaleX, state.scaleY, 1);
+    mesh.visible = true;
+    mesh.renderOrder = 1;
+
+    const uniforms = slide.uniforms;
+    uniforms['uCurve'].value = state.curve;
+    uniforms['uDim'].value = state.dim;
+    uniforms['uVelocity'].value = state.pull;
+    uniforms['uWrapAmount'].value = state.wrap;
+    uniforms['uAlpha'].value = 1;
+    uniforms['uPullAmount'].value = pull;
+    (uniforms['uPullOrigin'].value as THREE.Vector2).set(
+      this.pullOrigin.x,
+      this.pullOrigin.y,
+    );
+
+    const amount = clamp(this.heroOpenAmount, 0, 1);
+    const baseCorner = Math.max(CFG.cornerRadiusMin, this.slideWidth * CFG.cornerRadiusFactor);
+    uniforms['uCornerRadius'].value = baseCorner * clamp(1 - amount * 1.6, 0, 1);
+
+    const coverScale = uniforms['uCoverScale'].value as THREE.Vector2;
+    const coverOffset = uniforms['uCoverOffset'].value as THREE.Vector2;
+    coverScale.set(
+      lerp(slide.cover.x, slide.fullCover.x, amount),
+      lerp(slide.cover.y, slide.fullCover.y, amount),
+    );
+    coverOffset.set(
+      lerp(slide.cover.ox, slide.fullCover.ox, amount),
+      lerp(slide.cover.oy, slide.fullCover.oy, amount),
+    );
+
+    const blackout = this.closing
+      ? clamp((amount - 0.12) / 0.3, 0, 1)
+      : clamp(amount / 0.5, 0, 1);
+    uniforms['uBlackout'].value = blackout;
   }
 
   private emitState(): void {
