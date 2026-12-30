@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ButtonHoverDirective } from '../../../../shared/button-hover/button-hover.directive';
+import { VenomButtonDirective } from '../../../../shared/venom/venom-button.directive';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -30,7 +30,7 @@ gsap.registerPlugin(ScrollTrigger);
 @Component({
   selector: 'app-about',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonHoverDirective],
+  imports: [VenomButtonDirective],
   template: `
     <section class="about" id="about" #aboutSection aria-labelledby="about-title">
       <div class="about__stage" #stage>
@@ -190,7 +190,7 @@ gsap.registerPlugin(ScrollTrigger);
               </p>
               <a
                 class="stripe__cta"
-                appButtonHover
+                appVenomButton
                 href="https://mail.google.com/mail/?view=cm&fs=1&to=fareumair7@gmail.com"
                 target="_blank"
                 rel="noopener noreferrer"

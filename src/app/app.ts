@@ -5,15 +5,17 @@ import { filter } from 'rxjs';
 import { SmoothScrollService } from './core/services/smooth-scroll.service';
 import { ProjectStageService } from './core/services/project-stage.service';
 import { ProjectDetailComponent } from './features/project-detail/project-detail';
+import { DotCursorComponent } from './shared/cursor/dot-cursor.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ProjectDetailComponent],
+  imports: [RouterOutlet, ProjectDetailComponent, DotCursorComponent],
   template: `
     <router-outlet />
     @if (stage.activeProject()) {
       <app-project-detail />
     }
+    <app-dot-cursor />
   `,
 })
 export class App implements OnInit, OnDestroy {

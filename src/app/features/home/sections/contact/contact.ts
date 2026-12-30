@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { SmoothScrollService } from '../../../../core/services/smooth-scroll.service';
 import { ButtonHoverDirective } from '../../../../shared/button-hover/button-hover.directive';
+import { VenomButtonDirective } from '../../../../shared/venom/venom-button.directive';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -24,7 +25,7 @@ gsap.registerPlugin(ScrollTrigger);
 @Component({
   selector: 'app-contact',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonHoverDirective],
+  imports: [ButtonHoverDirective, VenomButtonDirective],
   template: `
     <section class="contact" id="contact" #section aria-labelledby="contact-title">
       <div class="contact__stage">
@@ -46,7 +47,7 @@ gsap.registerPlugin(ScrollTrigger);
           <div class="contact__actions">
             <a
               class="contact__mail"
-              appButtonHover
+              appVenomButton
               [href]="gmailCompose"
               target="_blank"
               rel="noopener noreferrer"
@@ -199,7 +200,10 @@ gsap.registerPlugin(ScrollTrigger);
         color: #0f0f0f;
         font-size: clamp(1.05rem, 3.3vw, 2.1rem);
         letter-spacing: -0.02em;
-        --fx-fill: #0f0f0f;
+        /* The panel behind this button is near-black, so the hover fill
+           uses the warm grey from the page palette instead of ink. */
+        --fx-fill: #b5b5ad;
+        --fx-hover-color: #0f0f0f;
       }
 
       .contact__mail .btn-fx__label {

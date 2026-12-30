@@ -21,6 +21,7 @@ import {
   type WorkProject,
 } from '../home/sections/work/work-projects';
 import { ButtonHoverDirective } from '../../shared/button-hover/button-hover.directive';
+import { VenomButtonDirective } from '../../shared/venom/venom-button.directive';
 
 /**
  * Fullscreen, scrollable case study for a work project.
@@ -32,7 +33,7 @@ import { ButtonHoverDirective } from '../../shared/button-hover/button-hover.dir
 @Component({
   selector: 'app-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonHoverDirective],
+  imports: [ButtonHoverDirective, VenomButtonDirective],
   template: `
     <div
       #root
@@ -54,7 +55,7 @@ import { ButtonHoverDirective } from '../../shared/button-hover/button-hover.dir
         @if (project().url; as url) {
           <a
             class="project__action-link"
-            appButtonHover
+            appVenomButton
             [href]="url"
             target="_blank"
             rel="noopener noreferrer"
@@ -68,7 +69,7 @@ import { ButtonHoverDirective } from '../../shared/button-hover/button-hover.dir
             </span>
           </a>
         }
-        <button type="button" class="project__close" appButtonHover (click)="close()">
+        <button type="button" class="project__close" appVenomButton (click)="close()">
           <span class="btn-fx__label">
             Close
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -154,7 +155,7 @@ import { ButtonHoverDirective } from '../../shared/button-hover/button-hover.dir
               @if (project().url; as url) {
                 <a
                   class="project__visit"
-                  appButtonHover
+                  appVenomButton
                   [href]="url"
                   target="_blank"
                   rel="noopener noreferrer"
