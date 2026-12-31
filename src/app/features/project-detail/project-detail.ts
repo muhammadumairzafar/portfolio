@@ -322,8 +322,8 @@ import { VenomButtonDirective } from '../../shared/venom/venom-button.directive'
       gap: 8px;
     }
 
-    .project__close,
-    .project__action-link {
+    .project .project__close,
+    .project .project__action-link {
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -645,8 +645,8 @@ import { VenomButtonDirective } from '../../shared/venom/venom-button.directive'
     }
 
     @media (max-width: 520px) {
-      .project__close,
-      .project__action-link {
+      .project .project__close,
+      .project .project__action-link {
         padding: 6px 10px;
         font-size: 0.74rem;
       }
