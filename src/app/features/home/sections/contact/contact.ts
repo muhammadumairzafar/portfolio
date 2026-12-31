@@ -30,19 +30,16 @@ gsap.registerPlugin(ScrollTrigger);
     <section class="contact" id="contact" #section aria-labelledby="contact-title">
       <div class="contact__stage">
         <div class="contact__panel" #panel>
-          <div class="contact__kicker-row">
-            <p class="contact__kicker">Contact</p>
+          <div class="contact__head">
+            <div class="contact__kicker-row">
+              <p class="contact__kicker">Contact</p>
+            </div>
+
+            <h2 class="contact__title" id="contact-title">
+              Let's build<br />
+              something good.
+            </h2>
           </div>
-
-          <h2 class="contact__title" id="contact-title">
-            Let's build<br />
-            something good.
-          </h2>
-
-          <p class="contact__lede">
-            Have a project or a role in mind? Tell me what you're working on —
-            I usually reply within a day.
-          </p>
 
           <div class="contact__actions">
             <a
@@ -60,7 +57,7 @@ gsap.registerPlugin(ScrollTrigger);
           </div>
 
           <footer class="contact__foot">
-            <div class="contact__column">
+            <div class="contact__column contact__column--links">
               <span class="contact__label">Elsewhere</span>
               <nav class="contact__links" aria-label="Social links">
                 <a
@@ -129,6 +126,13 @@ gsap.registerPlugin(ScrollTrigger);
           var(--contact-gutter) 0;
       }
 
+      /* ── Head group ─────────────────────────────────── */
+      .contact__head {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(0.7rem, 1.8vh, 1.2rem);
+      }
+
       /* ── Kicker row ──────────────────────────────────── */
       .contact__kicker-row {
         display: flex;
@@ -154,9 +158,7 @@ gsap.registerPlugin(ScrollTrigger);
            rises, so the panel spans the full viewport with no side gap. */
         margin-inline: calc(var(--contact-gutter) * var(--contact-bleed) * -1);
         border-radius: calc(var(--contact-radius) * (1 - var(--contact-bleed)));
-        background:
-          radial-gradient(120% 160% at 88% -20%, #2b2b25 0%, transparent 55%),
-          #0f0f0f;
+        background: #000000;
         color: #ecece5;
       }
 
@@ -172,13 +174,6 @@ gsap.registerPlugin(ScrollTrigger);
         line-height: 0.94;
         letter-spacing: -0.045em;
         text-wrap: balance;
-      }
-
-      .contact__lede {
-        max-width: 34ch;
-        font-size: clamp(0.95rem, 1.6vw, 1.1rem);
-        line-height: 1.5;
-        color: rgba(236, 236, 229, 0.62);
       }
 
       .contact__actions {
@@ -332,46 +327,83 @@ gsap.registerPlugin(ScrollTrigger);
         transition-delay: 0.2s;
       }
 
+      .contact {
+        /* Keep the footer above the fixed work stage pinned underneath. */
+        z-index: 2;
+      }
+
       @media (max-width: 640px) {
         .contact__stage {
-          gap: 1.6rem;
+          /* Let the footer hug its content on phones. Forcing a full
+             viewport height left a large void between the email CTA and
+             the footer columns on tall screens. */
+          min-height: 0;
+          /* No horizontal gutter on phones: keeps the content width (and so
+             the title's line count) stable while the panel bleeds, and the
+             footer hugs its content instead of leaving a void in the middle. */
+          --contact-gutter: 0;
+          /* Shorter top gap than desktop: the fixed navbar sits right above. */
+          --contact-top-gap: clamp(4.5rem, 10vh, 6.5rem);
+          --contact-panel-pad: 1.35rem;
+          gap: 1.2rem;
+        }
+
+        .contact__panel {
+          gap: clamp(0.9rem, 2.2vh, 1.4rem);
+        }
+
+        .contact__title {
+          font-size: clamp(2.25rem, 11vw, 3.5rem);
         }
 
         .contact__foot {
-          flex-direction: column;
-          gap: 1.7rem;
+          /* Keep the two footer columns side by side so the footer stays
+             compact instead of turning into a tall stack. */
+          flex-direction: row;
+          flex-wrap: nowrap;
+          justify-content: space-between;
+          gap: 0.75rem;
+          padding-top: clamp(1.4rem, 4vh, 2.25rem);
         }
 
         .contact__column {
-          gap: 0.7rem;
-          width: 100%;
+          flex: 1 1 0;
+          min-width: 0;
+          gap: 0.5rem;
+          width: auto;
+        }
+
+        .contact__column--end {
+          flex: 1.1 1 0;
         }
 
         .contact__links {
           flex-direction: column;
-          gap: 0.3rem;
-          font-size: 1.05rem;
+          margin-left: -0.4rem;
+          gap: 0.15rem;
+          font-size: clamp(0.85rem, 3.8vw, 0.95rem);
         }
 
         .contact__links a {
           align-self: flex-start;
+          padding: 0.28rem 0.4rem;
         }
 
         .contact__place {
-          font-size: 1rem;
+          font-size: clamp(0.85rem, 3.8vw, 0.95rem);
         }
 
         .contact__top-link {
           margin-left: 0;
-          padding: 0.5rem 0.95rem;
+          padding: 0.42rem 0.8rem;
           border: 1px solid rgba(236, 236, 229, 0.22);
           border-radius: 999px;
-          font-size: 0.8rem;
+          font-size: 0.78rem;
         }
 
         .contact__colophon {
           flex-direction: column;
-          gap: 0.45rem;
+          gap: 0.4rem;
           font-size: 0.74rem;
         }
       }
@@ -438,6 +470,10 @@ export class ContactComponent implements AfterViewInit, OnDestroy {
    */
   private initBleed(section: HTMLElement): void {
     const panel = this.panelRef.nativeElement;
+    // The variable drives both the panel (padding, negative margins, radius)
+    // and its parent stage (top gap). Set it on the stage so the panel
+    // inherits it; setting it on the panel alone leaves the stage stuck at 0.
+    const stage = panel.parentElement ?? panel;
 
     this.media = gsap.matchMedia();
     this.media.add('(prefers-reduced-motion: no-preference)', () => {
@@ -449,7 +485,9 @@ export class ContactComponent implements AfterViewInit, OnDestroy {
           scrollTrigger: {
             trigger: section,
             start: 'top bottom',
-            end: 'top top',
+            // Finish when the section bottom meets the viewport bottom so a
+            // content-height mobile footer still ends fully bled.
+            end: 'bottom bottom',
             scrub: 0.6,
             invalidateOnRefresh: true,
             // Refresh last, after the pinned About section above has inserted
@@ -457,14 +495,14 @@ export class ContactComponent implements AfterViewInit, OnDestroy {
             refreshPriority: -1,
           },
           onUpdate: () => {
-            panel.style.setProperty('--contact-bleed', state.bleed.toFixed(4));
+            stage.style.setProperty('--contact-bleed', state.bleed.toFixed(4));
           },
         });
       }, section);
 
       return () => {
         context.revert();
-        panel.style.removeProperty('--contact-bleed');
+        stage.style.removeProperty('--contact-bleed');
       };
     });
   }

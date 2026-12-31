@@ -684,6 +684,12 @@ gsap.registerPlugin(ScrollTrigger);
           padding: var(--pad-top) 1.1rem clamp(1.1rem, 4vh, 2rem);
         }
 
+        /* No opaque header veil on phones: stripes must stay visible behind
+           the transparent navbar instead of being masked by a top band. */
+        .about__stage::before {
+          display: none;
+        }
+
         .about__grid {
           flex: 0 0 auto;
           min-height: 0;

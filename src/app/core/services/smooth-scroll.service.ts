@@ -8,6 +8,8 @@ gsap.registerPlugin(ScrollTrigger);
 export interface SmoothScrollToOptions {
   immediate?: boolean;
   duration?: number;
+  /** Block wheel/touch input until this programmatic scroll completes. */
+  lock?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -64,6 +66,7 @@ export class SmoothScrollService implements OnDestroy {
     this.lenis.scrollTo(target, {
       immediate: options.immediate,
       duration: options.duration,
+      lock: options.lock,
       force: true,
     });
   }

@@ -26,17 +26,18 @@ export interface WorkStageHandle {
 
 /**
  * Timings lifted from the reference site's card → case-study transition.
- * The clicked card opens with `expo.out`; page content starts arriving a
- * little before the card finishes opening (750 - 350 = 400ms), and on the way
- * back the content clears first while the card folds back into its slot after
- * the same delay.
+ * The clicked card opens with `expo.out`. The detail view is mounted once the
+ * card has nearly covered the viewport (`detailMount`), so rendering the case
+ * study never blocks the start of the WebGL animation. On the way back the
+ * content clears first while the card folds back into its slot.
  */
 export const PROJECT_TRANSITION = {
+  detailMount: 450,
   open: 750,
-  entryDelay: 400,
   closeLead: 400,
   close: 375,
   closeFallback: 450,
+  mobileClose: 900,
 } as const;
 
 /**
@@ -54,6 +55,7 @@ export class ProjectStageService {
   private readonly _phase = signal<ProjectPhase>('idle');
   private readonly _standalone = signal(false);
   private readonly _direction = signal(0);
+  private readonly _detailMounted = signal(false);
 
   readonly activeProject = this._activeProject.asReadonly();
   readonly phase = this._phase.asReadonly();
@@ -61,6 +63,8 @@ export class ProjectStageService {
   readonly standalone = this._standalone.asReadonly();
   /** -1 / +1 when stepping between projects, 0 for direct opens. */
   readonly direction = this._direction.asReadonly();
+  /** True once the case-study view should be rendered over the work stage. */
+  readonly detailMounted = this._detailMounted.asReadonly();
 
   private stage: WorkStageHandle | null = null;
   private fromHome = false;
@@ -68,6 +72,7 @@ export class ProjectStageService {
   private savedScroll: number | null = null;
   private closingIndex = -1;
   private closingFromHome = false;
+  private detailTimer: number | null = null;
   private openTimer: number | null = null;
   private closeLeadTimer: number | null = null;
   private closeFallbackTimer: number | null = null;
@@ -75,6 +80,11 @@ export class ProjectStageService {
   private readonly reducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  private readonly mobileQuery =
+    typeof window !== 'undefined'
+      ? window.matchMedia('(max-width: 640px)')
+      : null;
 
   // ── stage registration ──────────────────────────────────────
 
@@ -93,6 +103,7 @@ export class ProjectStageService {
     project: WorkProject,
     index: number,
     uv: { x: number; y: number } | null,
+    instant = false,
   ): void {
     if (this._phase() !== 'idle') return;
 
@@ -102,15 +113,24 @@ export class ProjectStageService {
     this._standalone.set(false);
     this._direction.set(0);
     this._activeProject.set(project);
-    this._phase.set('opening');
     this.smoothScroll.stop();
 
-    this.stage?.expand(index, uv, !this.reducedMotion);
+    if (instant) {
+      // Mobile poster deck has no WebGL card to expand: open the paper view
+      // straight away with the backdrop already in place.
+      this._phase.set('open');
+      this._detailMounted.set(true);
+      this.stage?.expand(index, null, false);
+    } else {
+      this._phase.set('opening');
+      this._detailMounted.set(false);
+      this.stage?.expand(index, uv, !this.reducedMotion);
+      this.startOpenTimers();
+    }
+
     void this.router.navigate(['/projects', project.slug], {
       state: { fromWork: true },
     });
-
-    this.startOpenTimer();
   }
 
   /** Switches the expanded project while the detail view is already open. */
@@ -199,6 +219,7 @@ export class ProjectStageService {
       this._direction.set(0);
       this._activeProject.set(project);
       this._phase.set('open');
+      this._detailMounted.set(true);
       this.smoothScroll.stop();
       return;
     }
@@ -217,12 +238,14 @@ export class ProjectStageService {
         this.savedScroll = this.smoothScroll.scrollTop;
         this._standalone.set(false);
         this._phase.set('opening');
+        this._detailMounted.set(false);
         this.stage.expand(index, null, !this.reducedMotion);
-        this.startOpenTimer();
+        this.startOpenTimers();
       } else {
         this.fromHome = false;
         this._standalone.set(true);
         this._phase.set('open');
+        this._detailMounted.set(true);
       }
       return;
     }
@@ -233,6 +256,7 @@ export class ProjectStageService {
       this._direction.set(0);
       this._activeProject.set(project);
       this._phase.set('open');
+      this._detailMounted.set(true);
       if (this.fromHome && this.stage) {
         const index = WORK_PROJECTS.findIndex((p) => p.slug === project.slug);
         this.stage.swapExpanded(index);
@@ -248,12 +272,27 @@ export class ProjectStageService {
 
   // ── internals ───────────────────────────────────────────────
 
-  private startOpenTimer(): void {
+  private startOpenTimers(): void {
+    if (this.detailTimer !== null) clearTimeout(this.detailTimer);
     if (this.openTimer !== null) clearTimeout(this.openTimer);
-    this.openTimer = window.setTimeout(() => {
-      this.openTimer = null;
-      if (this._phase() === 'opening') this._phase.set('open');
-    }, this.reducedMotion ? 0 : PROJECT_TRANSITION.open);
+
+    this.detailTimer = window.setTimeout(
+      () => {
+        this.detailTimer = null;
+        if (this._phase() === 'opening') this._detailMounted.set(true);
+      },
+      this.reducedMotion ? 0 : PROJECT_TRANSITION.detailMount,
+    );
+
+    this.openTimer = window.setTimeout(
+      () => {
+        this.openTimer = null;
+        if (this._phase() !== 'opening') return;
+        this._phase.set('open');
+        this._detailMounted.set(true);
+      },
+      this.reducedMotion ? 0 : PROJECT_TRANSITION.open,
+    );
   }
 
   private beginClose(): void {
@@ -275,6 +314,21 @@ export class ProjectStageService {
         replaceUrl: true,
         state: { work: project.slug },
       });
+    }
+
+    if (this.mobileQuery?.matches) {
+      // Phones: the case study slides out to the right with CSS, no card fold.
+      if (!this.closingFromHome && this.closingIndex >= 0) {
+        this.stage?.revealProject?.(this.closingIndex);
+      }
+      this.closeFallbackTimer = window.setTimeout(
+        () => {
+          this.closeFallbackTimer = null;
+          this.finalizeClose();
+        },
+        this.reducedMotion ? 0 : PROJECT_TRANSITION.mobileClose,
+      );
+      return;
     }
 
     if (!this.closingFromHome) {
@@ -306,6 +360,7 @@ export class ProjectStageService {
     this.clearTimers();
     this._phase.set('idle');
     this._activeProject.set(null);
+    this._detailMounted.set(false);
     this._standalone.set(false);
     this._direction.set(0);
     this.fromHome = false;
@@ -323,6 +378,10 @@ export class ProjectStageService {
   }
 
   private clearTimers(): void {
+    if (this.detailTimer !== null) {
+      clearTimeout(this.detailTimer);
+      this.detailTimer = null;
+    }
     if (this.openTimer !== null) {
       clearTimeout(this.openTimer);
       this.openTimer = null;

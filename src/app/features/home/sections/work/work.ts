@@ -26,6 +26,12 @@ gsap.registerPlugin(ScrollTrigger);
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
+/** Mobile carousel holds the first poster for this share of the work scroll so
+ *  it has settled full-screen before sliding, then finishes at MOBILE_PROGRESS_END
+ *  to leave a hold on the last poster before the contact footer slides in. */
+const MOBILE_PROGRESS_START = 0.08;
+const MOBILE_PROGRESS_END = 0.86;
+
 /**
  * Work — the curved, draggable project coverflow.
  *
@@ -44,6 +50,61 @@ const clamp = (value: number, min: number, max: number) =>
     <section class="work" id="work" #section aria-labelledby="work-title">
       <div class="work__stage" #stage>
         <div class="work__canvas" #canvasHost></div>
+
+        <!-- Mobile editorial posters: full-bleed accent panels with the desktop
+             screenshot shown whole inside a browser frame. Desktop keeps WebGL. -->
+        <div class="work__mobile" #mobileTrack>
+          @for (project of projects; track project.slug; let i = $index) {
+            <article
+              class="work-poster"
+              [style.--p-a]="project.accent[0]"
+              [style.--p-b]="project.accent[1]"
+            >
+              <div class="work-poster__bg" aria-hidden="true">
+                <img [src]="project.image" alt="" loading="lazy" decoding="async" />
+              </div>
+
+              <header class="work-poster__meta">
+                <span class="work-poster__count">
+                  {{ indexLabel(i) }} <em>/ {{ totalLabel }}</em>
+                </span>
+                <span class="work-poster__cat">
+                  {{ project.category }} &middot; {{ project.year }}
+                </span>
+              </header>
+
+              <div class="work-poster__body">
+                <span class="work-poster__ghost" aria-hidden="true">{{ indexLabel(i) }}</span>
+                <h3 class="work-poster__title">{{ project.title }}</h3>
+
+                <figure class="work-poster__shot">
+                  <div class="work-poster__bar" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                    <i>{{ project.slug }}.app</i>
+                  </div>
+                  <img
+                    [src]="project.image"
+                    [alt]="project.title + ' interface preview'"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                  />
+                </figure>
+              </div>
+
+              <footer class="work-poster__foot">
+                <p class="work-poster__summary">{{ project.summary }}</p>
+                <button
+                  type="button"
+                  class="work-poster__cta"
+                  (click)="openMobileProject(project, i)"
+                >
+                  View case study <span aria-hidden="true">↗</span>
+                </button>
+              </footer>
+            </article>
+          }
+        </div>
 
         <h2 class="work__sr" id="work-title">Selected work</h2>
 
@@ -175,6 +236,10 @@ const clamp = (value: number, min: number, max: number) =>
       position: absolute;
       inset: 0;
       z-index: 0;
+    }
+
+    .work__mobile {
+      display: none;
     }
 
     .work__ui {
@@ -443,6 +508,271 @@ const clamp = (value: number, min: number, max: number) =>
     }
 
     @media (max-width: 640px) {
+      .work__canvas {
+        display: none;
+      }
+
+      /* Full-screen editorial poster deck driven by the same scroll progress. */
+      .work__mobile {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        width: 100%;
+        height: 100%;
+        will-change: transform;
+      }
+
+      .work-poster {
+        position: relative;
+        flex: 0 0 100%;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 1rem;
+        overflow: hidden;
+        padding: 5.4rem 1.25rem 6.3rem;
+        color: #f7f6f0;
+        background:
+          radial-gradient(130% 85% at 85% 0%, color-mix(in srgb, var(--p-b) 78%, white), transparent 58%),
+          linear-gradient(165deg, var(--p-a) 0%, var(--p-b) 100%);
+        isolation: isolate;
+      }
+
+      .work-poster__bg {
+        position: absolute;
+        inset: -18%;
+        z-index: -2;
+        opacity: 0.42;
+        pointer-events: none;
+      }
+
+      .work-poster__bg img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: blur(48px) saturate(135%);
+        transform: scale(1.15);
+      }
+
+      .work-poster::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(
+          180deg,
+          rgba(0, 0, 0, 0.3) 0%,
+          rgba(0, 0, 0, 0.08) 38%,
+          rgba(0, 0, 0, 0.66) 100%
+        );
+        pointer-events: none;
+      }
+
+      .work-poster__meta {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        font-size: 0.58rem;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: rgba(247, 246, 240, 0.72);
+      }
+
+      .work-poster__count {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.28rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: #ffffff;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .work-poster__count em {
+        font-style: normal;
+        font-size: 0.56rem;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        opacity: 0.55;
+      }
+
+      .work-poster__cat {
+        max-width: 62%;
+        text-align: right;
+        line-height: 1.55;
+      }
+
+      .work-poster__body {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0.35rem 0;
+      }
+
+      .work-poster__ghost {
+        position: absolute;
+        top: 50%;
+        right: -0.12em;
+        z-index: 0;
+        font-size: clamp(11rem, 46vw, 17rem);
+        font-weight: 600;
+        line-height: 0.75;
+        letter-spacing: -0.09em;
+        color: transparent;
+        -webkit-text-stroke: 1px rgba(247, 246, 240, 0.2);
+        transform: translate3d(calc(var(--off, 0) * 42px), -54%, 0);
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .work-poster__title {
+        position: relative;
+        z-index: 2;
+        margin: 0 0 -0.55rem -0.04em;
+        font-size: clamp(2.65rem, 14vw, 4.9rem);
+        font-weight: 600;
+        line-height: 0.86;
+        letter-spacing: -0.065em;
+        color: #fbfaf5;
+        text-shadow: 0 12px 42px rgba(0, 0, 0, 0.28);
+        transform-origin: left bottom;
+        transform: translate3d(calc(var(--off, 0) * -36px), 0, 0)
+          rotate(calc(-2.2deg + var(--off, 0) * 3deg));
+      }
+
+      .work-poster__shot {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        width: 100%;
+        overflow: hidden;
+        border-radius: clamp(0.8rem, 3vw, 1.1rem);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: #111111;
+        box-shadow:
+          0 32px 70px -24px rgba(0, 0, 0, 0.68),
+          0 8px 24px -14px rgba(0, 0, 0, 0.5);
+        transform: translate3d(calc(var(--off, 0) * -20px), 0, 0)
+          rotate(calc(-2.2deg + var(--off, 0) * 3deg));
+      }
+
+      .work-poster__bar {
+        display: flex;
+        align-items: center;
+        gap: 0.28rem;
+        height: 1.4rem;
+        padding: 0 0.55rem;
+        background: rgba(12, 12, 14, 0.94);
+        color: rgba(255, 255, 255, 0.4);
+        font-size: 0.44rem;
+        letter-spacing: 0.04em;
+      }
+
+      .work-poster__bar span {
+        flex: none;
+        width: 0.32rem;
+        height: 0.32rem;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .work-poster__bar i {
+        margin-left: 0.35rem;
+        font-style: normal;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .work-poster__shot img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+      }
+
+      .work-poster__foot {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.8rem;
+      }
+
+      .work-poster__summary {
+        margin: 0;
+        max-width: 300px;
+        font-size: 0.78rem;
+        line-height: 1.5;
+        color: rgba(247, 246, 240, 0.84);
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+      }
+
+      .work-poster__cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.72rem 1.05rem;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        background: rgba(247, 246, 240, 0.96);
+        color: #0f0f0f;
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: -0.005em;
+        line-height: 1;
+        cursor: pointer;
+        pointer-events: auto;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 0.2s ease, background-color 0.2s ease;
+      }
+
+      .work-poster__cta:active {
+        transform: scale(0.96);
+      }
+
+      .work-poster__cta:focus-visible {
+        outline: 2px solid #f7f6f0;
+        outline-offset: 3px;
+      }
+
+      /* While the contact footer slides over the pinned final slide, hold the
+         stage fixed so it stops instead of scrolling away behind the footer. */
+      .work__stage.is-under-footer .work__canvas {
+        filter: blur(calc(var(--work-reveal, 0) * 12px));
+        transform: scale(calc(1 + var(--work-reveal, 0) * 0.04));
+        will-change: filter, transform;
+      }
+
+      .work__stage.is-under-footer .work__mobile {
+        filter: blur(calc(var(--work-reveal, 0) * 12px));
+        opacity: calc(1 - var(--work-reveal, 0) * 0.45);
+        will-change: filter, opacity;
+      }
+
+      .work__stage.is-under-footer {
+        position: fixed;
+        inset: 0;
+        height: 100svh;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .work__stage.is-under-footer .work__ui {
+        opacity: calc(1 - var(--work-reveal, 0) * 0.85);
+      }
+
       .work__ui {
         padding:
           5.1rem
@@ -469,6 +799,38 @@ const clamp = (value: number, min: number, max: number) =>
       }
     }
 
+    /* Short phones: tighten the poster so copy and CTA stay on screen. */
+    @media (max-width: 640px) and (max-height: 720px) {
+      .work-poster {
+        gap: 0.65rem;
+        padding: 4.7rem 1.1rem 5.6rem;
+      }
+
+      .work-poster__title {
+        margin-bottom: -0.45rem;
+        font-size: clamp(2.15rem, 12vw, 3.6rem);
+      }
+
+      .work-poster__shot {
+        width: 90%;
+        margin-inline: auto;
+      }
+
+      .work-poster__summary {
+        font-size: 0.7rem;
+        -webkit-line-clamp: 2;
+      }
+
+      .work-poster__foot {
+        gap: 0.55rem;
+      }
+
+      .work-poster__cta {
+        padding: 0.62rem 0.9rem;
+        font-size: 0.7rem;
+      }
+    }
+
     @media (max-height: 560px) {
       .work__arc {
         display: none;
@@ -486,6 +848,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   @ViewChild('section', { static: true }) private sectionRef!: ElementRef<HTMLElement>;
   @ViewChild('stage', { static: true }) private stageRef!: ElementRef<HTMLElement>;
   @ViewChild('canvasHost', { static: true }) private canvasHostRef!: ElementRef<HTMLElement>;
+  @ViewChild('mobileTrack', { static: true }) private mobileTrackRef!: ElementRef<HTMLElement>;
   @ViewChild('ticker', { static: true }) private tickerRef!: ElementRef<HTMLElement>;
   @ViewChild('ring', { static: true }) private ringRef!: ElementRef<SVGCircleElement>;
   @ViewChild('arc', { static: true }) private arcRef!: ElementRef<SVGPathElement>;
@@ -505,9 +868,15 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
 
   private engine?: WorkCarousel;
   private progressTrigger?: ScrollTrigger;
+  private revealMedia?: gsap.MatchMedia;
   private prepareObserver?: IntersectionObserver;
   private titleEls: HTMLElement[] = [];
+  private posterEls: HTMLElement[] = [];
   private lastProgress = Number.NaN;
+  private navTargetProgress: number | null = null;
+  private navBusyUntil = 0;
+  private readonly mobileQuery = window.matchMedia('(max-width: 640px)');
+  private readonly onLayoutChange = () => this.syncEngine();
 
   private dragPointerId: number | null = null;
   private dragging = false;
@@ -539,10 +908,45 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
           '.work__ticker-item',
         ),
       );
+      this.posterEls = Array.from(
+        this.mobileTrackRef.nativeElement.querySelectorAll<HTMLElement>('.work-poster'),
+      );
 
+      this.stageService.registerStage(this);
+      this.bindInteractions(stage);
+      this.initScroll();
+      this.initFooterReveal(stage);
+      this.initPrepareObserver();
+      this.syncEngine();
+      this.mobileQuery.addEventListener('change', this.onLayoutChange);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.mobileQuery.removeEventListener('change', this.onLayoutChange);
+    this.stageService.unregisterStage(this);
+    this.progressTrigger?.kill();
+    this.revealMedia?.revert();
+    this.prepareObserver?.disconnect();
+    this.engine?.dispose();
+    this.unbindInteractions();
+    window.removeEventListener('load', this.onRefresh);
+  }
+
+  protected indexLabel(index: number): string {
+    return String(index + 1).padStart(2, '0');
+  }
+
+  protected openMobileProject(project: WorkProject, index: number): void {
+    this.stageService.openFromCard(project, index, null, !this.engine);
+  }
+
+  private syncEngine(): void {
+    const mobile = this.mobileQuery.matches;
+    if (!mobile && !this.engine) {
       this.engine = new WorkCarousel(
         this.canvasHostRef.nativeElement,
-        stage,
+        this.stageRef.nativeElement,
         this.projects,
         {
           onActiveChange: (index) => this.zone.run(() => this.active.set(index)),
@@ -554,23 +958,23 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
             this.zone.run(() => this.stageService.handleEngineClosed()),
         },
       );
-
-      this.stageService.registerStage(this);
-
-      this.bindInteractions(stage);
-      this.initScroll();
-      this.initPrepareObserver();
-      this.paintProgress(0);
-    });
+      this.prepareIfNear();
+    } else if (mobile && this.engine) {
+      this.engine.dispose();
+      this.engine = undefined;
+    }
+    const progress = this.scrollProgress();
+    this.engine?.setProgress(progress);
+    this.lastProgress = Number.NaN;
+    this.paintProgress(progress);
   }
 
-  ngOnDestroy(): void {
-    this.stageService.unregisterStage(this);
-    this.progressTrigger?.kill();
-    this.prepareObserver?.disconnect();
-    this.engine?.dispose();
-    this.unbindInteractions();
-    window.removeEventListener('load', this.onRefresh);
+  private prepareIfNear(): void {
+    if (!this.engine) return;
+    const rect = this.sectionRef.nativeElement.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 1200 && rect.bottom > -1200) {
+      this.engine.prepare();
+    }
   }
 
   // ── public controls ────────────────────────────────────────
@@ -593,7 +997,11 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   }
 
   collapse(animate: boolean): void {
-    this.engine?.collapse(animate);
+    if (this.engine) {
+      this.engine.collapse(animate);
+    } else {
+      this.stageService.handleEngineClosed();
+    }
   }
 
   swapExpanded(index: number): void {
@@ -607,6 +1015,8 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   }
 
   syncToScroll(): void {
+    this.navTargetProgress = null;
+    this.navBusyUntil = 0;
     const range = this.initRange();
     const progress =
       range.end > range.start
@@ -614,10 +1024,12 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
         : 0;
     this.engine?.setProgress(progress);
     this.engine?.snapToProgress(progress);
-    this.paintProgress(progress);
+    this.paintProgress(progress, true);
   }
 
   private jumpToProgress(progress: number): void {
+    this.navTargetProgress = null;
+    this.navBusyUntil = 0;
     const clamped = clamp(progress, 0, 1);
     const range = this.initRange();
     this.smoothScroll.scrollTo(
@@ -648,16 +1060,57 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       // that spacer is in place — otherwise it caches the un-pinned offset
       // (reads as progress 1 the moment the section arrives).
       refreshPriority: -1,
-      // Drive from the section's live position so the carousel stays on the
-      // first slide until the sticky stage has reached the top of the screen.
-      onUpdate: () => this.engine?.setProgress(this.scrollProgress()),
+      // Drive from the trigger's own progress rather than live innerHeight so
+      // mobile URL-bar changes cannot desync the carousel from the footer.
+      onUpdate: (self) => {
+        const progress = this.mobileQuery.matches
+          ? this.mobileProgress(self.progress)
+          : self.progress;
+        this.engine?.setProgress(progress);
+        this.paintProgress(progress);
+      },
     });
 
-    this.engine?.setProgress(this.scrollProgress());
+    const initial = this.scrollProgress();
+    this.engine?.setProgress(initial);
+    this.paintProgress(initial, true);
 
     window.addEventListener('load', this.onRefresh);
     document.fonts?.ready.then(this.onRefresh).catch(() => undefined);
     requestAnimationFrame(this.onRefresh);
+  }
+
+  /**
+   * Mobile footer reveal: once the carousel has finished its last slide and
+   * the contact footer starts entering from the bottom, hold the stage fixed
+   * behind it and drive a blur/fade with the footer's travel.
+   */
+  private initFooterReveal(stage: HTMLElement): void {
+    const section = this.sectionRef.nativeElement;
+    const footer = section.closest('app-work')?.nextElementSibling ?? section;
+    this.revealMedia = gsap.matchMedia();
+    this.revealMedia.add('(max-width: 640px)', () => {
+      const trigger = ScrollTrigger.create({
+        trigger: footer,
+        start: 'top bottom',
+        end: 'bottom bottom',
+        invalidateOnRefresh: true,
+        refreshPriority: -1,
+        onUpdate: (self) => {
+          stage.classList.toggle('is-under-footer', self.isActive || self.progress >= 1);
+          stage.style.setProperty('--work-reveal', self.progress.toFixed(3));
+        },
+        onRefresh: (self) => {
+          stage.classList.toggle('is-under-footer', self.isActive || self.progress >= 1);
+          stage.style.setProperty('--work-reveal', self.progress.toFixed(3));
+        },
+      });
+      return () => {
+        trigger.kill();
+        stage.classList.remove('is-under-footer');
+        stage.style.removeProperty('--work-reveal');
+      };
+    });
   }
 
   /**
@@ -682,19 +1135,49 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   }
 
   private scrollProgress(): number {
-    const section = this.sectionRef.nativeElement;
-    const rect = section.getBoundingClientRect();
-    const range = Math.max(1, section.offsetHeight - window.innerHeight);
-    return clamp(-rect.top / range, 0, 1);
+    const range = this.fullRange();
+    const raw = (window.scrollY - range.start) / Math.max(1, range.end - range.start);
+    return this.mobileQuery.matches ? this.mobileProgress(raw) : clamp(raw, 0, 1);
   }
 
-  private initRange(): { start: number; end: number } {
+  private mobileProgress(raw: number): number {
+    return clamp(
+      (raw - MOBILE_PROGRESS_START) / (MOBILE_PROGRESS_END - MOBILE_PROGRESS_START),
+      0,
+      1,
+    );
+  }
+
+  /** Pixel scroll span of the whole work section, preferring ScrollTrigger's
+   *  own measured start/end so arrows land exactly on the painted progress. */
+  private fullRange(): { start: number; end: number } {
+    const trigger = this.progressTrigger;
+    if (
+      trigger &&
+      Number.isFinite(trigger.start) &&
+      Number.isFinite(trigger.end) &&
+      trigger.end > trigger.start
+    ) {
+      return { start: trigger.start, end: trigger.end };
+    }
     const el = this.sectionRef.nativeElement;
     const top = el.getBoundingClientRect().top + window.scrollY;
     return {
       start: top,
-      end: top + el.offsetHeight - window.innerHeight,
+      end: top + Math.max(0, el.offsetHeight - window.innerHeight),
     };
+  }
+
+  private initRange(): { start: number; end: number } {
+    const { start, end } = this.fullRange();
+    if (this.mobileQuery.matches) {
+      const span = end - start;
+      return {
+        start: start + span * MOBILE_PROGRESS_START,
+        end: start + span * MOBILE_PROGRESS_END,
+      };
+    }
+    return { start, end };
   }
 
   private scrollToProgress(progress: number): void {
@@ -703,18 +1186,28 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
     this.smoothScroll.scrollTo(target, {
       duration: this.prefersReducedMotion ? 0 : 1.05,
       immediate: this.prefersReducedMotion,
+      lock: !this.prefersReducedMotion,
     });
   }
 
   private stepBy(direction: number): void {
-    const engine = this.engine;
-    if (!engine) return;
     const last = this.projects.length - 1;
     if (last < 1) return;
 
-    const current = Math.round(engine.currentProgress * last);
-    const target = clamp(current + direction, 0, last);
-    this.scrollToProgress(this.progressForIndex(target));
+    const now = performance.now();
+    const base =
+      this.navTargetProgress !== null && now < this.navBusyUntil
+        ? this.navTargetProgress
+        : Number.isFinite(this.lastProgress)
+          ? this.lastProgress
+          : this.scrollProgress();
+    const current = Math.round(clamp(base, 0, 1) * last);
+    const targetIndex = clamp(current + direction, 0, last);
+    const target = this.progressForIndex(targetIndex);
+
+    this.navTargetProgress = target;
+    this.navBusyUntil = now + (this.prefersReducedMotion ? 0 : 1120);
+    this.scrollToProgress(target);
   }
 
   private progressForIndex(index: number): number {
@@ -881,11 +1374,24 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   }
 
   // ── painting ───────────────────────────────────────────────
-  private paintProgress(progress: number): void {
-    if (Math.abs(progress - this.lastProgress) < 0.00001) return;
+  private paintProgress(progress: number, force = false): void {
+    if (!force && Math.abs(progress - this.lastProgress) < 0.00001) return;
     this.lastProgress = progress;
 
     const last = this.projects.length - 1;
+    const activeIndex = clamp(Math.round(progress * last), 0, last);
+    if (activeIndex !== this.active()) {
+      this.zone.run(() => this.active.set(activeIndex));
+    }
+
+    if (this.mobileTrackRef) {
+      const shift = progress * last;
+      this.mobileTrackRef.nativeElement.style.transform =
+        `translate3d(${(-shift * 100).toFixed(4)}vw, 0, 0)`;
+      for (let i = 0; i < this.posterEls.length; i++) {
+        this.posterEls[i].style.setProperty('--off', (i - shift).toFixed(4));
+      }
+    }
 
     for (let i = 0; i < this.titleEls.length; i++) {
       const offset = i - progress * last;

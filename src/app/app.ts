@@ -12,7 +12,7 @@ import { DotCursorComponent } from './shared/cursor/dot-cursor.component';
   imports: [RouterOutlet, ProjectDetailComponent, DotCursorComponent],
   template: `
     <router-outlet />
-    @if (stage.activeProject()) {
+    @if (stage.activeProject() && stage.detailMounted()) {
       <app-project-detail />
     }
     <app-dot-cursor />

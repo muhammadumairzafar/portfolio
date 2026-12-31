@@ -61,8 +61,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     url: 'https://quorum-frontend-drab.vercel.app',
     accent: ['#0c1a2b', '#4f8ef7'],
     heading: ['Every asset,', 'accounted for,', 'in one place.'],
-    summary:
-      'An enterprise asset management platform that tracks equipment from purchase to retirement: assignments, maintenance, depreciation and audit trails, branded AssetFlow in the live app.',
+    summary: 'Enterprise asset management, from purchase to retirement.',
     role: 'Full-stack Development & Product Design',
     client: 'Quorum',
     linkLabel: 'Open live app',
@@ -102,8 +101,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     url: 'https://matcha-experience.netlify.app/',
     accent: ['#12210a', '#a4c639'],
     heading: ['Crafted energy,', 'poured frame', 'by frame.'],
-    summary:
-      'A high-speed scrollytelling experience for a ceremonial iced matcha, where one scroll turns a splash into a ritual.',
+    summary: 'A scroll-driven matcha ritual, poured frame by frame.',
     role: 'Design & Frontend Development',
     client: 'Matcha',
     linkLabel: 'Visit live site',
@@ -143,8 +141,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     url: 'https://vynk-chat.netlify.app/',
     accent: ['#111c44', '#8b9cf7'],
     heading: ['Conversations,', 'lighter than', 'air.'],
-    summary:
-      'A fast, privacy-minded messaging app with rooms, friend requests and end-to-end encrypted direct messages on web and mobile.',
+    summary: 'Private real-time chat, lighter than air.',
     role: 'Product Design & Frontend Development',
     client: 'Vynk',
     linkLabel: 'Open Vynk',
@@ -184,8 +181,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     url: 'https://projectmate.app/',
     accent: ['#0f3d7a', '#3b82f6'],
     heading: ['Meet your new', 'study partner.'],
-    summary:
-      'A student-first peer tutoring platform where campus peers can find help, offer help and turn late-night study blockers into done deals.',
+    summary: 'Campus peer tutoring, one account to find or offer help.',
     role: 'Full-stack Development & Product Design',
     client: 'ProjectMate',
     linkLabel: 'Visit ProjectMate',
@@ -225,8 +221,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     url: 'https://servayni-launchpad-main.pages.dev/',
     accent: ['#5b1f0a', '#f59e0b'],
     heading: ['Everything you', 'need, in one', 'super app.'],
-    summary:
-      'A cinematic launchpad for Servayni: one app for rides, food, deliveries and bookings, introduced through liquid glass and warm city light.',
+    summary: 'A cinematic launchpad for seventeen everyday services.',
     role: 'Frontend Development & Interaction Design',
     client: 'Servayni',
     linkLabel: 'Explore Servayni',

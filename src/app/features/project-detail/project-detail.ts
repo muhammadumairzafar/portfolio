@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import Lenis from 'lenis';
 import {
-  PROJECT_TRANSITION,
   ProjectStageService,
 } from '../../core/services/project-stage.service';
 import {
@@ -36,19 +35,26 @@ import { VenomButtonDirective } from '../../shared/venom/venom-button.directive'
   imports: [ButtonHoverDirective, VenomButtonDirective],
   template: `
     <div
-      #root
-      class="project"
-      role="dialog"
-      aria-modal="true"
-      tabindex="-1"
-      [attr.aria-label]="project().title + ' — case study'"
-      [class.is-entered]="entered()"
+      class="project-shell"
+      [class.is-shown]="shown()"
       [class.is-closing]="closing()"
-      [class.is-open]="phase() === 'open'"
-      [class.is-standalone]="standalone()"
-      [style.--p-a]="project().accent[0]"
-      [style.--p-b]="project().accent[1]"
     >
+      <div class="project__curve" aria-hidden="true"></div>
+      <div
+        #root
+        class="project"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        [attr.aria-label]="project().title + ' — case study'"
+        [class.is-entered]="entered()"
+        [class.is-shown]="shown()"
+        [class.is-closing]="closing()"
+        [class.is-open]="phase() === 'open'"
+        [class.is-standalone]="standalone()"
+        [style.--p-a]="project().accent[0]"
+        [style.--p-b]="project().accent[1]"
+      >
       <div class="project__backdrop" aria-hidden="true"></div>
 
       <div class="project__actions">
@@ -189,10 +195,19 @@ import { VenomButtonDirective } from '../../shared/venom/venom-button.directive'
         </main>
       </div>
     </div>
+    </div>
   `,
   styles: [`
     :host {
       display: contents;
+    }
+
+    .project-shell {
+      display: contents;
+    }
+
+    .project__curve {
+      display: none;
     }
 
     .project {
@@ -647,7 +662,120 @@ import { VenomButtonDirective } from '../../shared/venom/venom-button.directive'
       }
     }
 
+    /* Phones: slide the whole case study in/out from the right with the same
+       curved leading edge, inner offset and timing as the mobile menu,
+       instead of the WebGL card transition. */
+    @media (max-width: 640px) {
+      /* Leave room for the fixed View live / Close buttons above the image. */
+      .project__hero {
+        padding-top: 68px;
+      }
+
+      .project-shell {
+        --paper: #f2f1ec;
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 500;
+        visibility: hidden;
+        pointer-events: none;
+        /* 32vw clears the rounded leading edge as well as the panel itself. */
+        transform: translateX(calc(100% + 32vw));
+        transition:
+          transform 0.8s cubic-bezier(0.7, 0, 0.2, 1),
+          visibility 0s linear 0.8s;
+        will-change: transform;
+      }
+
+      .project-shell.is-shown {
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateX(0);
+        transition:
+          transform 0.8s cubic-bezier(0.7, 0, 0.2, 1),
+          visibility 0s linear 0s;
+      }
+
+      .project-shell.is-closing {
+        pointer-events: none;
+        transform: translateX(calc(100% + 32vw));
+        transition:
+          transform 0.8s cubic-bezier(0.7, 0, 0.2, 1),
+          visibility 0s linear 0.8s;
+      }
+
+      .project {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--paper);
+      }
+
+      /* Convex rounded edge trailing the panel in, flattening as it lands
+         (same construction as the mobile menu curve). */
+      .project__curve {
+        display: block;
+        position: absolute;
+        top: 0;
+        left: 1px;
+        width: 20vw;
+        height: 100%;
+        transform: translateX(-100%);
+        pointer-events: none;
+        transition: width 0.85s cubic-bezier(0.7, 0, 0.2, 1);
+        will-change: width;
+      }
+
+      .project__curve::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 775%;
+        height: 150%;
+        border-radius: 50%;
+        background: var(--paper);
+        transform: translate(-6.5%, -50%);
+      }
+
+      .project-shell.is-shown .project__curve {
+        width: 0;
+      }
+
+      .project-shell.is-closing .project__curve {
+        width: 20vw;
+      }
+
+      .project-shell .project .project__backdrop {
+        opacity: 1;
+        transition: none;
+      }
+
+      .project-shell:not(.is-shown) .project .project__inner {
+        opacity: 1;
+        transform: translateX(12vw);
+        transition: transform 0.65s cubic-bezier(0.7, 0, 0.2, 1);
+      }
+
+      .project-shell.is-shown:not(.is-closing) .project .project__inner {
+        opacity: 1;
+        transform: translateX(0);
+        transition:
+          transform 0.65s cubic-bezier(0.7, 0, 0.2, 1) 0.08s;
+      }
+
+      .project-shell.is-closing .project .project__inner {
+        opacity: 1;
+        transform: translateX(12vw);
+        transition: transform 0.65s cubic-bezier(0.7, 0, 0.2, 1);
+        pointer-events: none;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      .project-shell,
+      .project__curve,
+      .project,
       .project__backdrop,
       .project__inner,
       .project__close,
@@ -688,12 +816,16 @@ export class ProjectDetailComponent implements AfterViewInit, OnDestroy {
 
   readonly entered = signal(false);
   readonly closing = signal(false);
+  readonly shown = signal(false);
 
   private readonly reducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)',
   ).matches;
 
+  private readonly mobileQuery = window.matchMedia('(max-width: 640px)');
+
   private entryTimer: number | null = null;
+  private shownTimer: number | null = null;
   private lastSlug: string | null = null;
   private previouslyFocused: HTMLElement | null = null;
   private lenis?: Lenis;
@@ -749,10 +881,30 @@ export class ProjectDetailComponent implements AfterViewInit, OnDestroy {
       window.addEventListener('keydown', this.onKeyDown, true);
     });
 
+    // On phones the panel mounts off-screen, then slides in from the right on
+    // the next paint. Desktop opens with the WebGL card expand, so it must not
+    // schedule extra layout/change detection mid-animation.
+    if (this.mobileQuery.matches) {
+      this.shownTimer = window.setTimeout(() => {
+        this.shownTimer = null;
+        const root = this.rootRef?.nativeElement;
+        if (!root) return;
+        const shell = root.parentElement ?? root;
+        void shell.offsetWidth;
+        this.shown.set(true);
+      }, 30);
+    } else {
+      this.shown.set(true);
+    }
+
     this.scheduleEntry();
   }
 
   ngOnDestroy(): void {
+    if (this.shownTimer !== null) {
+      clearTimeout(this.shownTimer);
+      this.shownTimer = null;
+    }
     this.clearEntryTimer();
     this.lenis?.destroy();
     this.lenis = undefined;
@@ -793,18 +945,20 @@ export class ProjectDetailComponent implements AfterViewInit, OnDestroy {
 
     if (
       this.reducedMotion ||
-      phase === 'open' ||
+      this.mobileQuery.matches ||
       this.stageService.standalone()
     ) {
       this.beginEntered();
       return;
     }
 
+    // Desktop mounts the detail once the card has mostly expanded; wait a
+    // frame so the content transition runs without delaying the open.
     this.entryTimer = window.setTimeout(() => {
       this.entryTimer = null;
       if (this.closing() || this.stageService.phase() === 'closing') return;
       this.beginEntered();
-    }, PROJECT_TRANSITION.entryDelay);
+    }, 30);
   }
 
   private beginEntered(): void {

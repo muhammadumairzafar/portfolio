@@ -92,10 +92,34 @@ html.project-open body::after {
 
 /* The site chrome stays behind the case-study overlay; hide it while a
    project is open so it can never bleed through the blend-mode header. */
-html.project-open .navbar {
+html.project-open .navbar,
+html.project-open app-navbar .navbar__logo {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
+}
+
+html.project-open app-navbar .menu-toggle,
+html.project-open app-navbar .mobile-menu {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Mobile navigation overlay: freeze the page and hide the scroll-progress
+   bars behind the full-screen panel. */
+html.menu-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.menu-open body {
+  overscroll-behavior: none;
+}
+
+html.menu-open body::before,
+html.menu-open body::after {
+  opacity: 0;
 }
 
 /* From Uiverse.io by shah1345 - https://uiverse.io/shah1345/spicy-liger-32
