@@ -63,11 +63,12 @@ body::after {
   top: 0;
   right: 0;
   width: 3px;
-  height: var(--scroll-progress, 0%);
+  height: 100vh;
   background: rgba(15, 15, 15, 0.35);
   z-index: 9999;
   pointer-events: none;
-  transition: height 0.1s ease-out;
+  transform-origin: top;
+  transform: scaleY(var(--scroll-progress, 0));
 }
 
 a {

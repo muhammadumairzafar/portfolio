@@ -32,6 +32,7 @@ export class App implements OnInit, OnDestroy {
     effect(() => {
       const open = this.stage.activeProject() !== null;
       document.documentElement.classList.toggle('project-open', open);
+      this.zone.runOutsideAngular(() => this.scheduleScrollProgress());
     });
     this.destroyRef.onDestroy(() => {
       document.documentElement.classList.remove('project-open');
@@ -41,6 +42,8 @@ export class App implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.smoothScroll.init();
     this.zone.runOutsideAngular(() => {
+      window.addEventListener('scroll', this.onScroll, { passive: true });
+      window.addEventListener('resize', this.onScroll, { passive: true });
       this.updateScrollProgress();
     });
 
@@ -64,6 +67,8 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('scroll', this.onScroll);
+    window.removeEventListener('resize', this.onScroll);
     if (this.scrollRaf) {
       cancelAnimationFrame(this.scrollRaf);
     }
@@ -76,13 +81,23 @@ export class App implements OnInit, OnDestroy {
     return route.paramMap.get('slug');
   }
 
-  private updateScrollProgress = (): void => {
+  private readonly onScroll = (): void => {
+    this.scheduleScrollProgress();
+  };
+
+  private scheduleScrollProgress(): void {
+    if (this.scrollRaf) return;
+    this.scrollRaf = requestAnimationFrame(() => {
+      this.scrollRaf = 0;
+      this.updateScrollProgress();
+    });
+  }
+
+  private updateScrollProgress(): void {
     const scrollTop = window.scrollY || document.documentElement.scrollTop;
     const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+    const progress = scrollHeight > 0 ? Math.min(1, Math.max(0, scrollTop / scrollHeight)) : 0;
 
-    document.body.style.setProperty('--scroll-progress', `${progress}%`);
-
-    this.scrollRaf = requestAnimationFrame(this.updateScrollProgress);
-  };
+    document.body.style.setProperty('--scroll-progress', progress.toFixed(4));
+  }
 }

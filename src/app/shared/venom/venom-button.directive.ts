@@ -51,6 +51,7 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
   private mutationObserver: MutationObserver | null = null;
   private motionQuery: MediaQueryList | null = null;
+  private visibilityObserver: IntersectionObserver | null = null;
 
   ngOnInit(): void {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -68,13 +69,15 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
         subtree: true,
       });
 
-      if (!this.motionQuery!.matches) this.mount();
+      if (!this.motionQuery!.matches) this.observeVisibility();
     });
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
     this.motionQuery?.removeEventListener('change', this.onMotionChange);
+    this.visibilityObserver?.disconnect();
+    this.visibilityObserver = null;
     this.resizeObserver?.disconnect();
     this.mutationObserver?.disconnect();
     this.resizeObserver = null;
@@ -86,11 +89,34 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
   private readonly onMotionChange = (): void => {
     if (this.destroyed) return;
     if (this.motionQuery!.matches) {
+      this.disconnectVisibilityObserver();
       this.unmount();
     } else if (!this.disabled && !this.engine) {
-      this.zone.runOutsideAngular(() => this.mount());
+      this.observeVisibility();
     }
   };
+
+  /** Delay the WebGL engine until the button is about to enter the viewport. */
+  private observeVisibility(): void {
+    if (this.visibilityObserver || this.destroyed) return;
+
+    this.visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry?.isIntersecting) return;
+        this.disconnectVisibilityObserver();
+        if (this.motionQuery?.matches || this.disabled || this.engine) return;
+        this.zone.runOutsideAngular(() => this.mount());
+      },
+      { rootMargin: '200px 0px' },
+    );
+    this.visibilityObserver.observe(this.host);
+  }
+
+  private disconnectVisibilityObserver(): void {
+    this.visibilityObserver?.disconnect();
+    this.visibilityObserver = null;
+  }
 
   private mount(): void {
     if (this.destroyed || this.engine || this.disabled) return;

@@ -1389,7 +1389,11 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       this.mobileTrackRef.nativeElement.style.transform =
         `translate3d(${(-shift * 100).toFixed(4)}vw, 0, 0)`;
       for (let i = 0; i < this.posterEls.length; i++) {
-        this.posterEls[i].style.setProperty('--off', (i - shift).toFixed(4));
+        const offset = i - shift;
+        // Offscreen posters keep their last valid offset until they approach
+        // the viewport; only the visible pair needs new transform inputs.
+        if (!force && Math.abs(offset) > 1.05) continue;
+        this.posterEls[i].style.setProperty('--off', offset.toFixed(4));
       }
     }
 

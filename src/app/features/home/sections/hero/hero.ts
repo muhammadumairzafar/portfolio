@@ -255,6 +255,8 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   private ctx!: gsap.Context;
   private marqueeTick?: (time: number, deltaTime: number) => void;
   private marqueeObserver?: ResizeObserver;
+  private marqueeVisibilityObserver?: IntersectionObserver;
+  private marqueeVisible = true;
 
   ngAfterViewInit(): void {
     this.ctx = gsap.context(() => {
@@ -319,6 +321,12 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
       const baseSpeed = () => -itemWidth / 14; // px per second (negative = right-to-left)
 
       const tick = (_time: number, deltaTime: number) => {
+        if (!this.marqueeVisible || document.hidden) {
+          prevScrollY = window.scrollY;
+          scrollVelocity = 0;
+          return;
+        }
+
         const dt = Math.min(deltaTime / 1000, 0.05) || 1 / 60;
 
         // Smoothed scroll velocity in px/s (positive = scrolling down)
@@ -368,12 +376,25 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
       ro.observe(item);
       this.marqueeObserver = ro;
 
+      // Skip the offscreen marquee update; the ticker itself stays shared.
+      const visibility = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        this.marqueeVisible = !!entry?.isIntersecting;
+        if (!this.marqueeVisible) {
+          scrollVelocity = 0;
+          prevScrollY = window.scrollY;
+        }
+      });
+      visibility.observe(this.heroRef.nativeElement);
+      this.marqueeVisibilityObserver = visibility;
+
     }, this.heroRef.nativeElement);
   }
 
   ngOnDestroy(): void {
     if (this.marqueeTick) gsap.ticker.remove(this.marqueeTick);
     this.marqueeObserver?.disconnect();
+    this.marqueeVisibilityObserver?.disconnect();
     this.ctx?.revert();
     gsap.set(this.marqueeTrackRef.nativeElement, { clearProps: 'transform' });
   }

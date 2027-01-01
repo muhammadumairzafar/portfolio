@@ -29,6 +29,9 @@ gsap.registerPlugin(ScrollTrigger);
   template: `
     <section class="contact" id="contact" #section aria-labelledby="contact-title">
       <div class="contact__stage">
+        <!-- Mobile bleed background lives on its own layer so scrolling only
+             moves/clips it instead of recalculating the panel's layout. -->
+        <div class="contact__bleed" aria-hidden="true"></div>
         <div class="contact__panel" #panel>
           <div class="contact__head">
             <div class="contact__kicker-row">
@@ -124,6 +127,10 @@ gsap.registerPlugin(ScrollTrigger);
            the dark surface reaches the top edge on small screens too. */
         padding: calc(var(--contact-top-gap) * (1 - var(--contact-bleed)))
           var(--contact-gutter) 0;
+      }
+
+      .contact__bleed {
+        display: none;
       }
 
       /* ── Head group ─────────────────────────────────── */
@@ -337,6 +344,8 @@ gsap.registerPlugin(ScrollTrigger);
           /* Let the footer hug its content on phones. Forcing a full
              viewport height left a large void between the email CTA and
              the footer columns on tall screens. */
+          position: relative;
+          isolation: isolate;
           min-height: 0;
           /* No horizontal gutter on phones: keeps the content width (and so
              the title's line count) stable while the panel bleeds, and the
@@ -346,10 +355,50 @@ gsap.registerPlugin(ScrollTrigger);
           --contact-top-gap: clamp(4.5rem, 10vh, 6.5rem);
           --contact-panel-pad: 1.35rem;
           gap: 1.2rem;
+          /* Constant layout padding: the bleed is drawn by .contact__bleed. */
+          padding-top: var(--contact-top-gap);
+        }
+
+        .contact__bleed {
+          display: block;
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          pointer-events: none;
+          opacity: 0;
+          transform: translateY(18px);
+          transition:
+            opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+            transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+          transition-delay: 0.06s;
+        }
+
+        .contact__bleed::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: #000000;
+          /* Same rounded inset card -> full-bleed surface, without touching
+             layout. Only paint/compositor properties change while scrolling. */
+          clip-path: inset(
+            calc(var(--contact-top-gap) * (1 - var(--contact-bleed))) 0 0 0
+            round calc(var(--contact-radius) * (1 - var(--contact-bleed)))
+          );
+        }
+
+        .contact.is-in .contact__bleed {
+          opacity: 1;
+          transform: none;
         }
 
         .contact__panel {
+          position: relative;
+          z-index: 1;
           gap: clamp(0.9rem, 2.2vh, 1.4rem);
+          padding: var(--contact-panel-pad);
+          margin-inline: 0;
+          border-radius: 0;
+          background: transparent;
         }
 
         .contact__title {
@@ -410,6 +459,7 @@ gsap.registerPlugin(ScrollTrigger);
 
       @media (prefers-reduced-motion: reduce) {
         .contact__panel,
+        .contact__bleed,
         .contact__foot,
         .contact__colophon {
           opacity: 1;

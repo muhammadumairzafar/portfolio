@@ -35,6 +35,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
   private loopTimer!: ReturnType<typeof setTimeout>;
   private idleEnabled = false;
   private running = false;
+  private inView = true;
   private lastW = 0;
   private lastH = 0;
 
@@ -169,6 +170,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
 
     this.playEntrance();
     this.startLoop();
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     // Stop the WebGL loop once the hero has fully left the viewport. The
     // sphere is heavy (tens of thousands of triangles) and would otherwise
@@ -179,6 +181,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
       (entries) => {
         const entry = entries[entries.length - 1];
         if (!entry) return;
+        this.inView = entry.isIntersecting;
         if (entry.isIntersecting) this.startLoop();
         else this.stopLoop();
       },
@@ -186,6 +189,14 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
     );
     this.visibilityObserver.observe(canvas);
   }
+
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.stopLoop();
+    } else if (this.inView) {
+      this.startLoop();
+    }
+  };
 
   // ─────────────────────────────────────────────────────────────
   // ENTRANCE
@@ -330,7 +341,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
   // RENDER LOOP
   // ─────────────────────────────────────────────────────────────
   private startLoop(): void {
-    if (this.running) return;
+    if (this.running || document.hidden) return;
     this.running = true;
     this.animFrameId = requestAnimationFrame(this.animate);
   }
@@ -375,6 +386,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stopLoop();
     clearTimeout(this.loopTimer);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.visibilityObserver?.disconnect();
     this.resizeObserver?.disconnect();
     this.renderer.dispose();
