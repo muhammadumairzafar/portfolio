@@ -8,6 +8,9 @@
   --color-pill-fg: #ffffff;
   --font-sans: "Inter", system-ui, sans-serif;
   --project-bg: #f7f7f7;
+  /* 1% of the stable viewport height captured in index.html. Replaces `vh`
+     in layout spacing so mobile browser toolbars cannot reflow content. */
+  --vhu: calc(var(--vh100, 100svh) * 0.01);
 }
 
 *,
@@ -28,7 +31,7 @@ html {
 }
 
 body {
-  min-height: 100svh;
+  min-height: var(--vh100, 100svh);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -51,7 +54,7 @@ body::before {
   top: 0;
   right: 0;
   width: 3px;
-  height: 100vh;
+  height: var(--vh100, 100vh);
   background: rgba(15, 15, 15, 0.08);
   z-index: 9999;
   pointer-events: none;
@@ -63,7 +66,7 @@ body::after {
   top: 0;
   right: 0;
   width: 3px;
-  height: 100vh;
+  height: var(--vh100, 100vh);
   background: rgba(15, 15, 15, 0.35);
   z-index: 9999;
   pointer-events: none;

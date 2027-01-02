@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { SmoothScrollService } from './core/services/smooth-scroll.service';
+import { stableViewportHeight } from './core/utils/viewport-height';
 import { ProjectStageService } from './core/services/project-stage.service';
 import { ProjectDetailComponent } from './features/project-detail/project-detail';
 import { DotCursorComponent } from './shared/cursor/dot-cursor.component';
@@ -95,7 +96,7 @@ export class App implements OnInit, OnDestroy {
 
   private updateScrollProgress(): void {
     const scrollTop = window.scrollY || document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const scrollHeight = document.documentElement.scrollHeight - stableViewportHeight();
     const progress = scrollHeight > 0 ? Math.min(1, Math.max(0, scrollTop / scrollHeight)) : 0;
 
     document.body.style.setProperty('--scroll-progress', progress.toFixed(4));

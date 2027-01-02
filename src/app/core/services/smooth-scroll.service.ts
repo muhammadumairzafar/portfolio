@@ -27,6 +27,11 @@ export class SmoothScrollService implements OnDestroy {
       history.scrollRestoration = 'manual';
     }
 
+    // Mobile browsers fire resize when their address bar hides/shows. Never
+    // let that re-measure every ScrollTrigger (which would resize pinned /
+    // sticky sections mid-scroll); real width/orientation changes still refresh.
+    ScrollTrigger.config({ ignoreMobileResize: true });
+
     this.lenis = new Lenis({
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),

@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { SmoothScrollService } from '../../../core/services/smooth-scroll.service';
+import { stableViewportHeight } from '../../../core/utils/viewport-height';
 
 interface MobileNavLink {
   id: string;
@@ -557,7 +558,7 @@ interface MobileSocialLink {
 
       .mobile-menu__item a {
         padding: 0.45rem 0 0.5rem;
-        font-size: clamp(1.85rem, 8.5vh, 2.75rem);
+        font-size: clamp(1.85rem, calc(var(--vhu) * 8.5), 2.75rem);
       }
 
       .mobile-menu__bottom > .mobile-menu__stripe {
@@ -685,7 +686,7 @@ export class NavbarComponent {
 
     event.preventDefault();
 
-    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const maxScroll = document.documentElement.scrollHeight - stableViewportHeight();
     // Contact is the last section: land at the very bottom of the page so the
     // dark footer fills the whole screen with no light strip above it.
     const target = id === 'contact'
@@ -755,7 +756,7 @@ export class NavbarComponent {
     const top = section.getBoundingClientRect().top + window.scrollY;
     const raw = section.dataset['navProgress'];
     if (raw !== undefined) {
-      const scrollRange = section.offsetHeight - window.innerHeight;
+      const scrollRange = section.offsetHeight - stableViewportHeight();
       const progress = Number.isFinite(parseFloat(raw)) ? Math.min(1, Math.max(0, parseFloat(raw))) : 0;
       if (scrollRange > 0) {
         return top + Math.max(0, scrollRange * progress - 1);

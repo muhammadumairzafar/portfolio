@@ -83,7 +83,7 @@ import { SmoothScrollService } from '../../../core/services/smooth-scroll.servic
       top: 100%;
       left: 0;
       width: 100%;
-      height: clamp(42px, 8vh, 88px);
+      height: clamp(42px, calc(var(--vhu) * 8), 88px);
       background: var(--intro-bg);
       border-bottom-left-radius: 50% 100%;
       border-bottom-right-radius: 50% 100%;

@@ -15,6 +15,57 @@
       if ('scrollRestoration' in history) {
         history.scrollRestoration = 'manual';
       }
+
+      // Lock one stable viewport height for full-screen sections. Some mobile
+      // browsers (notably iOS Chrome/Brave) resize even svh/lvh while their
+      // address bar hides/shows, which reflows pinned sections mid-scroll.
+      // Only re-measure when the width changes (rotation / split-screen) on
+      // touch devices; desktop windows still follow their real height.
+      (function () {
+        var root = document.documentElement;
+        var coarse = window.matchMedia('(pointer: coarse)');
+        var width = window.innerWidth;
+        var settleTimer;
+
+        function syncHeight() {
+          root.style.setProperty('--vh100', window.innerHeight + 'px');
+        }
+
+        // After a width change (rotation), some browsers report the old height
+        // for a frame or two; re-read once the new viewport has settled.
+        function settleHeight() {
+          window.clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(syncHeight, 100);
+        }
+
+        function onWidthChange(nextWidth) {
+          if (!nextWidth || nextWidth === width) return;
+          width = nextWidth;
+          // Touch devices wait for the new orientation to settle; desktop
+          // windows follow their height immediately.
+          if (coarse.matches) settleHeight();
+          else syncHeight();
+        }
+
+        function onResize() {
+          if (coarse.matches) onWidthChange(window.innerWidth);
+          else {
+            width = window.innerWidth;
+            syncHeight();
+          }
+        }
+
+        syncHeight();
+        window.addEventListener('resize', onResize, { passive: true });
+        window.addEventListener('orientationchange', settleHeight);
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(function (entries) {
+            if (!coarse.matches) return;
+            var w = Math.round(entries[entries.length - 1].contentRect.width);
+            onWidthChange(w);
+          }).observe(root);
+        }
+      })();
     </script>
   </head>
   <body>

@@ -112,17 +112,16 @@ gsap.registerPlugin(ScrollTrigger);
            It drives the dark panel from inset card to edge-to-edge full bleed. */
         --contact-gutter: clamp(1.1rem, 3vw, 2.75rem);
         --contact-radius: clamp(16px, 2vw, 28px);
-        --contact-top-gap: clamp(6.5rem, 12vh, 8.5rem);
+        --contact-top-gap: clamp(6.5rem, calc(var(--vhu) * 12), 8.5rem);
         --contact-panel-pad: clamp(1.5rem, 5vw, 4.5rem);
         --contact-bleed: 0;
-        min-height: 100svh;
-        /* lvh keeps the footer at least as tall as the visible screen even
-           when the mobile browser's toolbars are showing/hiding. */
-        min-height: 100lvh;
+        /* Stable full-screen height even while mobile browser toolbars hide
+           and show. */
+        min-height: var(--vh100, 100svh);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: clamp(1.6rem, 4vh, 3rem);
+        gap: clamp(1.6rem, calc(var(--vhu) * 4), 3rem);
         /* Top gap collapses into the panel's own padding as it bleeds, so
            the dark surface reaches the top edge on small screens too. */
         padding: calc(var(--contact-top-gap) * (1 - var(--contact-bleed)))
@@ -137,7 +136,7 @@ gsap.registerPlugin(ScrollTrigger);
       .contact__head {
         display: flex;
         flex-direction: column;
-        gap: clamp(0.7rem, 1.8vh, 1.2rem);
+        gap: clamp(0.7rem, calc(var(--vhu) * 1.8), 1.2rem);
       }
 
       /* ── Kicker row ──────────────────────────────────── */
@@ -156,7 +155,7 @@ gsap.registerPlugin(ScrollTrigger);
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: clamp(1.1rem, 2.6vh, 1.8rem);
+        gap: clamp(1.1rem, calc(var(--vhu) * 2.6), 1.8rem);
         /* Absorbs the stage's top gap as the bleed variable rises: content
            stays put while the dark background grows up to the top edge. */
         padding: calc(var(--contact-top-gap) * var(--contact-bleed) + var(--contact-panel-pad))
@@ -188,7 +187,7 @@ gsap.registerPlugin(ScrollTrigger);
         flex-wrap: wrap;
         align-items: center;
         gap: clamp(0.8rem, 2vw, 1.4rem);
-        margin-top: clamp(0.4rem, 1.6vh, 1rem);
+        margin-top: clamp(0.4rem, calc(var(--vhu) * 1.6), 1rem);
       }
 
       .contact__mail {
@@ -230,7 +229,7 @@ gsap.registerPlugin(ScrollTrigger);
         justify-content: space-between;
         gap: 1.5rem 2.5rem;
         margin-top: auto;
-        padding-top: clamp(2rem, 6vh, 4.5rem);
+        padding-top: clamp(2rem, calc(var(--vhu) * 6), 4.5rem);
       }
 
       .contact__column {
@@ -298,7 +297,7 @@ gsap.registerPlugin(ScrollTrigger);
         flex-wrap: wrap;
         justify-content: space-between;
         gap: 0.4rem 1.5rem;
-        padding-top: clamp(0.9rem, 2vh, 1.4rem);
+        padding-top: clamp(0.9rem, calc(var(--vhu) * 2), 1.4rem);
         border-top: 1px solid rgba(236, 236, 229, 0.16);
         font-size: 0.72rem;
         color: rgba(236, 236, 229, 0.55);
@@ -352,7 +351,7 @@ gsap.registerPlugin(ScrollTrigger);
              footer hugs its content instead of leaving a void in the middle. */
           --contact-gutter: 0;
           /* Shorter top gap than desktop: the fixed navbar sits right above. */
-          --contact-top-gap: clamp(4.5rem, 10vh, 6.5rem);
+          --contact-top-gap: clamp(4.5rem, calc(var(--vhu) * 10), 6.5rem);
           --contact-panel-pad: 1.35rem;
           gap: 1.2rem;
           /* Constant layout padding: the bleed is drawn by .contact__bleed. */
@@ -394,7 +393,7 @@ gsap.registerPlugin(ScrollTrigger);
         .contact__panel {
           position: relative;
           z-index: 1;
-          gap: clamp(0.9rem, 2.2vh, 1.4rem);
+          gap: clamp(0.9rem, calc(var(--vhu) * 2.2), 1.4rem);
           padding: var(--contact-panel-pad);
           margin-inline: 0;
           border-radius: 0;
@@ -412,7 +411,7 @@ gsap.registerPlugin(ScrollTrigger);
           flex-wrap: nowrap;
           justify-content: space-between;
           gap: 0.75rem;
-          padding-top: clamp(1.4rem, 4vh, 2.25rem);
+          padding-top: clamp(1.4rem, calc(var(--vhu) * 4), 2.25rem);
         }
 
         .contact__column {

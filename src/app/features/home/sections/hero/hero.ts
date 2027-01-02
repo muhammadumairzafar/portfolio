@@ -74,7 +74,7 @@ import gsap from 'gsap';
     .hero {
       position: relative;
       width: 100%;
-      height: 100svh;
+      height: var(--vh100, 100svh);
       background-color: var(--color-bg);
       overflow: hidden;
     }

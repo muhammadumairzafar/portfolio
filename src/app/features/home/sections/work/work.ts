@@ -217,8 +217,10 @@ const MOBILE_PROGRESS_END = 0.86;
 
     .work {
       position: relative;
-      /* Taller run-up = slower carousel travel per pixel scrolled. */
-      height: 400svh;
+      /* Taller run-up = slower carousel travel per pixel scrolled. The stable
+         viewport height keeps the section size fixed while mobile browser
+         chrome hides/shows. */
+      height: calc(var(--vh100, 100svh) * 4);
       background: var(--color-bg);
     }
 
@@ -226,7 +228,7 @@ const MOBILE_PROGRESS_END = 0.86;
     .work__stage {
       position: sticky;
       top: 0;
-      height: 100svh;
+      height: var(--vh100, 100svh);
       overflow: hidden;
       background: var(--color-bg);
       color: var(--ink);
@@ -255,9 +257,9 @@ const MOBILE_PROGRESS_END = 0.86;
       flex-direction: column;
       justify-content: space-between;
       padding:
-        clamp(5.25rem, 11vh, 7rem)
+        clamp(5.25rem, calc(var(--vhu) * 11), 7rem)
         clamp(1.25rem, 3vw, 2.75rem)
-        clamp(1.35rem, 3.6vh, 2.5rem);
+        clamp(1.35rem, calc(var(--vhu) * 3.6), 2.5rem);
       pointer-events: none;
       transition: opacity 0.35s ease 0.05s;
     }
@@ -781,7 +783,7 @@ const MOBILE_PROGRESS_END = 0.86;
       .work__stage.is-under-footer {
         position: fixed;
         inset: 0;
-        height: 100svh;
+        height: var(--vh100, 100svh);
         z-index: 0;
         pointer-events: none;
       }
@@ -1093,6 +1095,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   // ── scroll wiring ──────────────────────────────────────────
   private initScroll(): void {
     const section = this.sectionRef.nativeElement;
+    const stage = this.stageRef.nativeElement;
 
     this.progressTrigger = ScrollTrigger.create({
       trigger: section,
@@ -1102,7 +1105,10 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       // keeps scrolling. Nav clicks land on the section top (progress 0), so
       // the carousel still rests on the first slide on arrival.
       start: 'top top',
-      end: 'bottom bottom',
+      // Match the sticky stage's actual travel (section height minus one
+      // stage height). Using "bottom bottom" would depend on innerHeight and
+      // drift when the mobile address bar hides.
+      end: () => '+=' + Math.max(1, section.offsetHeight - stage.clientHeight),
       invalidateOnRefresh: true,
       // The About section above is pinned, and its pin spacer moves this
       // section down the page. Refresh last so this trigger is measured after
@@ -1214,7 +1220,7 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
     const top = el.getBoundingClientRect().top + window.scrollY;
     return {
       start: top,
-      end: top + Math.max(0, el.offsetHeight - window.innerHeight),
+      end: top + Math.max(0, el.offsetHeight - this.stageRef.nativeElement.clientHeight),
     };
   }
 

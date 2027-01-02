@@ -241,13 +241,15 @@ gsap.registerPlugin(ScrollTrigger);
 
       /* ── Stage ──────────────────────────────────────── */
       .about__stage {
-        --pad-top: clamp(4.2rem, 8.5vh, 6.25rem);
+        --pad-top: clamp(4.2rem, calc(var(--vhu) * 8.5), 6.25rem);
         position: relative;
-        height: 100svh;
+        /* Stable viewport height (set once per width) so mobile browser
+           chrome hiding/showing never resizes the sticky stage mid-scroll. */
+        height: var(--vh100, 100svh);
         overflow: hidden;
         display: flex;
         flex-direction: column;
-        padding: var(--pad-top) clamp(1.1rem, 3vw, 2.75rem) clamp(1rem, 3.2vh, 2.25rem);
+        padding: var(--pad-top) clamp(1.1rem, 3vw, 2.75rem) clamp(1rem, calc(var(--vhu) * 3.2), 2.25rem);
       }
 
       /* The columns slide behind this veil on their way out, so the
@@ -282,7 +284,7 @@ gsap.registerPlugin(ScrollTrigger);
         justify-content: flex-start;
         height: 100%;
         min-height: 0;
-        padding: clamp(0.4rem, 1vh, 0.8rem) clamp(0.5rem, 1.1vw, 1.15rem);
+        padding: clamp(0.4rem, calc(var(--vhu) * 1), 0.8rem) clamp(0.5rem, 1.1vw, 1.15rem);
         will-change: transform;
       }
 
@@ -300,9 +302,9 @@ gsap.registerPlugin(ScrollTrigger);
         align-items: baseline;
         justify-content: space-between;
         gap: 0.4rem;
-        padding-bottom: clamp(0.3rem, 0.8vh, 0.5rem);
+        padding-bottom: clamp(0.3rem, calc(var(--vhu) * 0.8), 0.5rem);
         border-bottom: 1px solid var(--about-line);
-        margin-bottom: clamp(0.45rem, 1.6vh, 1.15rem);
+        margin-bottom: clamp(0.45rem, calc(var(--vhu) * 1.6), 1.15rem);
         font-size: clamp(0.54rem, 0.66vw, 0.62rem);
         letter-spacing: 0.15em;
         text-transform: uppercase;
@@ -326,7 +328,7 @@ gsap.registerPlugin(ScrollTrigger);
 
       .stripe__portrait {
         position: relative;
-        margin: clamp(0.5rem, 1.8vh, 1.1rem) 0 0;
+        margin: clamp(0.5rem, calc(var(--vhu) * 1.8), 1.1rem) 0 0;
         flex: 1;
         min-height: 0;
         display: flex;
@@ -365,7 +367,7 @@ gsap.registerPlugin(ScrollTrigger);
         display: flex;
         flex-direction: column;
         gap: 0.1rem;
-        margin-top: clamp(0.4rem, 1.2vh, 0.7rem);
+        margin-top: clamp(0.4rem, calc(var(--vhu) * 1.2), 0.7rem);
         font-size: clamp(0.58rem, 0.78vw, 0.76rem);
         line-height: 1.35;
         opacity: 0.68;
@@ -380,7 +382,7 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .stripe__lede--gap {
-        margin-top: clamp(0.4rem, 1.2vh, 0.7rem);
+        margin-top: clamp(0.4rem, calc(var(--vhu) * 1.2), 0.7rem);
         opacity: 0.78;
       }
 
@@ -422,7 +424,7 @@ gsap.registerPlugin(ScrollTrigger);
         display: flex;
         align-items: baseline;
         gap: 0.45rem;
-        padding: clamp(0.24rem, 0.8vh, 0.5rem) 0;
+        padding: clamp(0.24rem, calc(var(--vhu) * 0.8), 0.5rem) 0;
         border-bottom: 1px solid var(--about-line-soft);
         font-size: clamp(0.68rem, 0.92vw, 0.86rem);
       }
@@ -492,7 +494,7 @@ gsap.registerPlugin(ScrollTrigger);
         display: inline-flex;
         align-items: center;
         gap: 0.35em;
-        margin-top: clamp(0.6rem, 2vh, 1.2rem);
+        margin-top: clamp(0.6rem, calc(var(--vhu) * 2), 1.2rem);
         padding: 0.52em 0.95em;
         border-radius: 999px;
         background: #ecece5;
@@ -506,7 +508,7 @@ gsap.registerPlugin(ScrollTrigger);
       /* ── Focus services list ────────────────────────── */
       .stripe__services {
         list-style: none;
-        margin: clamp(0.6rem, 1.6vh, 1rem) 0 0;
+        margin: clamp(0.6rem, calc(var(--vhu) * 1.6), 1rem) 0 0;
         padding: 0;
         display: flex;
         flex-direction: column;
@@ -514,7 +516,7 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .stripe__services li {
-        padding: clamp(0.22rem, 0.7vh, 0.4rem) 0;
+        padding: clamp(0.22rem, calc(var(--vhu) * 0.7), 0.4rem) 0;
         border-bottom: 1px solid var(--about-line-soft);
         font-size: clamp(0.62rem, 0.82vw, 0.78rem);
         letter-spacing: 0.01em;
@@ -527,8 +529,8 @@ gsap.registerPlugin(ScrollTrigger);
 
       /* ── Focus: trending / exploring ───────────────── */
       .stripe__trending {
-        margin-top: clamp(0.6rem, 1.6vh, 1rem);
-        padding-top: clamp(0.5rem, 1.2vh, 0.8rem);
+        margin-top: clamp(0.6rem, calc(var(--vhu) * 1.6), 1rem);
+        padding-top: clamp(0.5rem, calc(var(--vhu) * 1.2), 0.8rem);
         border-top: 1px solid var(--about-line-soft);
         display: flex;
         flex-direction: column;
@@ -545,7 +547,7 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .stripe__trending-list li {
-        padding: clamp(0.18rem, 0.5vh, 0.3rem) 0;
+        padding: clamp(0.18rem, calc(var(--vhu) * 0.5), 0.3rem) 0;
         border-bottom: 1px solid var(--about-line-soft);
         font-size: clamp(0.58rem, 0.76vw, 0.72rem);
         letter-spacing: 0.01em;
@@ -564,8 +566,8 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .stripe__stack-group + .stripe__stack-group {
-        margin-top: clamp(0.5rem, 1.4vh, 0.9rem);
-        padding-top: clamp(0.5rem, 1.4vh, 0.9rem);
+        margin-top: clamp(0.5rem, calc(var(--vhu) * 1.4), 0.9rem);
+        padding-top: clamp(0.5rem, calc(var(--vhu) * 1.4), 0.9rem);
         border-top: 1px solid var(--about-line-soft);
       }
 
@@ -580,7 +582,7 @@ gsap.registerPlugin(ScrollTrigger);
       /* ── Experience timeline list ───────────────────── */
       .stripe__exp-list {
         list-style: none;
-        margin: clamp(0.6rem, 1.6vh, 1rem) 0 0;
+        margin: clamp(0.6rem, calc(var(--vhu) * 1.6), 1rem) 0 0;
         padding: 0;
         display: flex;
         flex-direction: column;
@@ -591,7 +593,7 @@ gsap.registerPlugin(ScrollTrigger);
         display: flex;
         flex-direction: column;
         gap: 0.1rem;
-        padding: clamp(0.22rem, 0.7vh, 0.42rem) 0;
+        padding: clamp(0.22rem, calc(var(--vhu) * 0.7), 0.42rem) 0;
         border-bottom: 1px solid var(--about-line-soft);
       }
 
@@ -614,7 +616,7 @@ gsap.registerPlugin(ScrollTrigger);
       /* ── Contact links list ─────────────────────────── */
       .stripe__contact-list {
         list-style: none;
-        margin: clamp(0.6rem, 1.6vh, 1rem) 0 0;
+        margin: clamp(0.6rem, calc(var(--vhu) * 1.6), 1rem) 0 0;
         padding: 0;
         display: flex;
         flex-direction: column;
@@ -622,7 +624,7 @@ gsap.registerPlugin(ScrollTrigger);
       }
 
       .stripe__contact-list li {
-        padding: clamp(0.2rem, 0.6vh, 0.38rem) 0;
+        padding: clamp(0.2rem, calc(var(--vhu) * 0.6), 0.38rem) 0;
         border-bottom: 1px solid var(--about-line-soft);
       }
 
@@ -645,7 +647,7 @@ gsap.registerPlugin(ScrollTrigger);
       /* ── Short desktop windows ──────────────────────── */
       @media (min-width: 721px) and (max-height: 700px) {
         .about__stage {
-          --pad-top: clamp(3.6rem, 8vh, 4.4rem);
+          --pad-top: clamp(3.6rem, calc(var(--vhu) * 8), 4.4rem);
         }
 
         .stripe__name {
@@ -678,10 +680,10 @@ gsap.registerPlugin(ScrollTrigger);
       /* ── Mobile: one column, bands top to bottom ────── */
       @media (max-width: 720px) {
         .about__stage {
-          --pad-top: clamp(4.5rem, 10vh, 6rem);
-          height: 100svh;
+          --pad-top: clamp(4.5rem, calc(var(--vhu) * 10), 6rem);
+          height: var(--vh100, 100svh);
           justify-content: center;
-          padding: var(--pad-top) 1.1rem clamp(1.1rem, 4vh, 2rem);
+          padding: var(--pad-top) 1.1rem clamp(1.1rem, calc(var(--vhu) * 4), 2rem);
         }
 
         /* No opaque header veil on phones: stripes must stay visible behind
@@ -695,7 +697,7 @@ gsap.registerPlugin(ScrollTrigger);
           min-height: 0;
           grid-template-columns: minmax(0, 1fr);
           align-content: center;
-          row-gap: clamp(0.35rem, 0.9vh, 0.6rem);
+          row-gap: clamp(0.35rem, calc(var(--vhu) * 0.9), 0.6rem);
         }
 
         .stripe {
@@ -884,7 +886,7 @@ gsap.registerPlugin(ScrollTrigger);
 
         .about__grid {
           position: absolute;
-          inset: var(--pad-top) 1.1rem clamp(1.1rem, 4vh, 2rem);
+          inset: var(--pad-top) 1.1rem clamp(1.1rem, calc(var(--vhu) * 4), 2rem);
         }
 
         .stripe {
@@ -901,7 +903,7 @@ gsap.registerPlugin(ScrollTrigger);
 
       @media (max-width: 720px) and (max-height: 700px) {
         .about__stage {
-          --pad-top: clamp(3.9rem, 9.5vh, 4.8rem);
+          --pad-top: clamp(3.9rem, calc(var(--vhu) * 9.5), 4.8rem);
         }
 
         .stripe {
@@ -998,10 +1000,9 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
     const stage = this.stageRef.nativeElement;
     const stripes = gsap.utils.toArray<HTMLElement>('.stripe', stage);
 
-    // Mobile browsers only fire a resize when the address bar appears —
-    // don't let that recompute (and jump) the pinned timeline.
-    ScrollTrigger.config({ ignoreMobileResize: true });
-
+    // Mobile browsers fire a resize event when the address bar appears or
+    // hides. ScrollTrigger ignores those globally (configured in
+    // SmoothScrollService.init), so pinned timelines keep one stable size.
     this.media = gsap.matchMedia();
 
     // Respect reduced motion: no pin, no transforms — just the final layout.
@@ -1024,7 +1025,7 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
           scrollTrigger: {
             trigger: section,
             start: 'top top',
-            end: () => '+=' + Math.round(window.innerHeight * 1.8),
+            end: () => '+=' + Math.round(stage.clientHeight * 1.8),
             pin: section,
             pinSpacing: true,
             anticipatePin: 1,
@@ -1259,14 +1260,18 @@ export class AboutComponent implements AfterViewInit, OnDestroy {
 
         // Use a real scroll run-up height with the sticky stage instead of
         // GSAP pin: section — avoids pin-spacer/fixed-position snaps when
-        // scrolling off the end of About into Work.
-        const scrollDist = () => Math.round(window.innerHeight * Math.max(1.8, total * 0.65));
-        section.style.height = `calc(100svh + ${scrollDist()}px)`;
+        // scrolling off the end of About into Work. Measure the stage (stable
+        // viewport height) rather than window.innerHeight so browser-bar
+        // changes cannot resize the section while scrolling.
+        const scrollDist = () => Math.round(stage.clientHeight * Math.max(1.8, total * 0.65));
+        section.style.height = `calc(var(--vh100, 100svh) + ${scrollDist()}px)`;
 
         ScrollTrigger.create({
           trigger: section,
           start: 'top top',
-          end: 'bottom bottom',
+          // Exact sticky travel; avoids viewport-height-based end drift when
+          // the mobile address bar hides.
+          end: () => '+=' + scrollDist(),
           // Lenis already smooths scroll itself; keep mobile scrub tight so
           // the conveyor doesn't trail behind and feel stuck at the end.
           scrub: 0.3,
