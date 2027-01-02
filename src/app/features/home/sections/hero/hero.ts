@@ -4,9 +4,13 @@ import {
   AfterViewInit,
   OnDestroy,
   ViewChild,
+  effect,
+  inject,
+  signal,
 } from '@angular/core';
 import { ThreeSceneComponent } from './three-scene/three-scene';
 import { GlobeCssComponent } from '../../../../shared/components/globe/globe-css';
+import { IntroService } from '../../../../core/services/intro.service';
 import gsap from 'gsap';
 
 @Component({
@@ -252,13 +256,35 @@ export class HeroComponent implements AfterViewInit, OnDestroy {
   @ViewChild('role')         roleRef!: ElementRef<HTMLElement>;
   @ViewChild('arrow')        arrowRef!: ElementRef<HTMLElement>;
 
-  private ctx!: gsap.Context;
+  private readonly intro = inject(IntroService);
+  private readonly viewReady = signal(false);
+
+  private ctx?: gsap.Context;
+  private started = false;
   private marqueeTick?: (time: number, deltaTime: number) => void;
   private marqueeObserver?: ResizeObserver;
   private marqueeVisibilityObserver?: IntersectionObserver;
   private marqueeVisible = true;
 
+  constructor() {
+    effect(() => {
+      this.intro.revealStarted();
+      this.tryStart();
+    });
+  }
+
   ngAfterViewInit(): void {
+    this.viewReady.set(true);
+    this.tryStart();
+  }
+
+  private tryStart(): void {
+    if (this.started || !this.viewReady() || !this.intro.revealStarted()) return;
+    this.started = true;
+    this.playIntro();
+  }
+
+  private playIntro(): void {
     this.ctx = gsap.context(() => {
 
       // ── Entrance timeline ──────────────────────────

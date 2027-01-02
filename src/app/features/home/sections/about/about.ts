@@ -48,7 +48,7 @@ gsap.registerPlugin(ScrollTrigger);
                 <span>Zafar</span>
               </h2>
               <img
-                src="images/portrait.png"
+                src="images/portrait.webp"
                 alt="Muhammad Umair Zafar"
                 draggable="false"
                 loading="lazy"

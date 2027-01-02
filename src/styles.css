@@ -123,6 +123,22 @@ html.menu-open body::after {
   opacity: 0;
 }
 
+/* Initial loading overlay: hold the page still and hide the scroll-progress
+   bars until the reveal has finished. */
+html.intro-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.intro-open body {
+  overscroll-behavior: none;
+}
+
+html.intro-open body::before,
+html.intro-open body::after {
+  opacity: 0;
+}
+
 /* From Uiverse.io by shah1345 - https://uiverse.io/shah1345/spicy-liger-32
    MIT License, Copyright (c) shah1345 (Shah Newaz) */
 

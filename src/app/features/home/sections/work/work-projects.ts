@@ -20,6 +20,8 @@ export interface WorkProject {
   category: string;
   year: string;
   image: string;
+  /** Pre-blurred, low-resolution wash used behind the mobile poster. */
+  blurImage: string;
   url?: string;
   /** Two-stop gradient used while the photo is loading / if it fails. */
   accent: [string, string];
@@ -57,7 +59,8 @@ export const WORK_PROJECTS: WorkProject[] = [
     title: 'Quorum',
     category: 'Enterprise Asset Management',
     year: '2026',
-    image: '/images/work/quorum.jpeg',
+    image: '/images/work/quorum.webp',
+    blurImage: '/images/work/quorum-blur.webp',
     url: 'https://quorum-frontend-drab.vercel.app',
     accent: ['#0c1a2b', '#4f8ef7'],
     heading: ['Every asset,', 'accounted for,', 'in one place.'],
@@ -90,14 +93,15 @@ export const WORK_PROJECTS: WorkProject[] = [
         body: 'The backend is a Django REST Framework API split into focused apps for assets, assignments, maintenance, purchases, depreciation, audit, notifications and AI, secured with JWT authentication and role-based permissions for four user types. On the front end, Angular 20, Ionic 8 and Tailwind CSS deliver a dense, responsive workspace with a persistent sidebar, date-range charts, status badges and audit timelines. PostgreSQL stores the data, Django Channels with Redis and Firebase Cloud Messaging keep alerts live, and Groq and OpenRouter power the built-in AI assistant. Capacitor is wired in to wrap the same front end for Android and iOS.',
       },
     ],
-    gallery: ['/images/work/quorum.jpeg'],
+    gallery: ['/images/work/quorum.webp'],
   },
   {
     slug: 'matcha',
     title: 'Matcha',
     category: 'Immersive Landing Page',
     year: '2026',
-    image: '/images/work/matcha.jpg',
+    image: '/images/work/matcha.webp',
+    blurImage: '/images/work/matcha-blur.webp',
     url: 'https://matcha-experience.netlify.app/',
     accent: ['#12210a', '#a4c639'],
     heading: ['Crafted energy,', 'poured frame', 'by frame.'],
@@ -130,14 +134,15 @@ export const WORK_PROJECTS: WorkProject[] = [
         body: 'A preloaded frame sequence is scrubbed on a single canvas and smoothed with a spring, so the pour stays fluid on any scroll speed. A lightweight particle field drifts across the hero and repels gently around the cursor. Below it, restrained reveal animations and a high-contrast black-and-matcha palette carry the story from origin to ritual without slowing the page down.',
       },
     ],
-    gallery: ['/images/work/matcha.jpg'],
+    gallery: ['/images/work/matcha.webp'],
   },
   {
     slug: 'vynk',
     title: 'Vynk',
     category: 'Real-time Chat App',
     year: '2026',
-    image: '/images/work/vynk.png',
+    image: '/images/work/vynk.webp',
+    blurImage: '/images/work/vynk-blur.webp',
     url: 'https://vynk-chat.netlify.app/',
     accent: ['#111c44', '#8b9cf7'],
     heading: ['Conversations,', 'lighter than', 'air.'],
@@ -170,14 +175,15 @@ export const WORK_PROJECTS: WorkProject[] = [
         body: 'Firebase listeners drive presence, typing state, reactions and delivery in real time. For direct messages, a key pair is generated on the device and a shared AES-GCM key is derived from the two users’ public keys, so the private key never leaves localStorage. The interface is a React 19 and Tailwind app wrapped with Capacitor for Android and iOS, complete with haptic feedback, a splash screen and installable PWA support.',
       },
     ],
-    gallery: ['/images/work/vynk.png', '/images/work/vynk-chat.jpg'],
+    gallery: ['/images/work/vynk.webp', '/images/work/vynk-chat.webp'],
   },
   {
     slug: 'projectmate',
     title: 'ProjectMate',
     category: 'Student Tutoring Platform',
     year: '2026',
-    image: '/images/work/projectmate.jpg',
+    image: '/images/work/projectmate.webp',
+    blurImage: '/images/work/projectmate-blur.webp',
     url: 'https://projectmate.app/',
     accent: ['#0f3d7a', '#3b82f6'],
     heading: ['Meet your new', 'study partner.'],
@@ -210,7 +216,7 @@ export const WORK_PROJECTS: WorkProject[] = [
         body: 'The Angular frontend pairs a sticky, paper-inspired landing page with a clean dashboard where students switch between Find Help and Offer Help in one tap. On the backend, an Express and Prisma API backed by PostgreSQL handles authentication, tutor listings, help requests, connections, reviews, notifications and admin moderation, while WebSockets keep chat messages live. The same product is distributed as a web app and an Android APK.',
       },
     ],
-    gallery: ['/images/work/projectmate.jpg'],
+    gallery: ['/images/work/projectmate.webp'],
   },
   {
     slug: 'servayni',
@@ -218,6 +224,7 @@ export const WORK_PROJECTS: WorkProject[] = [
     category: 'Super App Launchpad',
     year: '2026',
     image: '/images/work/servayni.webp',
+    blurImage: '/images/work/servayni-blur.webp',
     url: 'https://servayni-launchpad-main.pages.dev/',
     accent: ['#5b1f0a', '#f59e0b'],
     heading: ['Everything you', 'need, in one', 'super app.'],

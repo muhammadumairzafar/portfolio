@@ -2,12 +2,13 @@ import {
   Component,
   ElementRef,
   OnDestroy,
-  OnInit,
-  ViewChild,
-  NgZone,
+  effect,
+  inject,
+  viewChild,
 } from '@angular/core';
 import * as THREE from 'three';
 import gsap from 'gsap';
+import { IntroService } from '../../../../../core/services/intro.service';
 
 @Component({
   selector: 'app-three-scene',
@@ -17,27 +18,33 @@ import gsap from 'gsap';
     .three-canvas { display: block; width: 100% !important; height: 100% !important; }
   `],
 })
-export class ThreeSceneComponent implements OnInit, OnDestroy {
-  @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
+export class ThreeSceneComponent implements OnDestroy {
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly intro = inject(IntroService);
 
-  private renderer!: THREE.WebGLRenderer;
-  private scene!: THREE.Scene;
-  private camera!: THREE.PerspectiveCamera;
+  private renderer?: THREE.WebGLRenderer;
+  private scene?: THREE.Scene;
+  private camera?: THREE.PerspectiveCamera;
 
-  private solidMesh!: THREE.Mesh;
-  private wireMesh!: THREE.LineSegments;
-  private ballGroup!: THREE.Group;
-  private cueGroup!: THREE.Group;
+  private ballGroup?: THREE.Group;
+  private cueGroup?: THREE.Group;
 
-  private animFrameId!: number;
-  private resizeObserver!: ResizeObserver;
+  private animFrameId = 0;
+  private resizeObserver?: ResizeObserver;
   private visibilityObserver?: IntersectionObserver;
-  private loopTimer!: ReturnType<typeof setTimeout>;
+  private classObserver?: MutationObserver;
+  private loopTimer?: ReturnType<typeof setTimeout>;
+  private shotTimeline?: gsap.core.Timeline;
+  private initialized = false;
   private idleEnabled = false;
   private running = false;
   private inView = true;
+  private projectOpen = false;
   private lastW = 0;
   private lastH = 0;
+  private isMobileProfile = false;
+  private lowPowerIdle = false;
+  private lastRenderTime = 0;
 
   // ─── The ball rests at this world-space X ───────────────────
   // Slightly left of center so the right side is open for the cue
@@ -57,34 +64,41 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
 
   private state = {
     ballPosX:     0.0,   // matches BALL_REST_X
-    ballPosY:    -3.2,
-    ballScale:    0.0,
+    ballPosY:     0.0,
+    ballScale:    1.0,
     ballRotZ:     0,
-    wireOpacity:  1.0,
-    solidOpacity: 0.0,
     cueTipX:     18.0,   // world X of the cue tip — this is what we animate
   };
 
-  constructor(private ngZone: NgZone) {}
-
-  ngOnInit(): void {
-    this.ngZone.runOutsideAngular(() => this.init());
+  constructor() {
+    // Keep the page Three.js-free while the loading screen is visible. The
+    // scene is built only when the overlay starts lifting away.
+    effect(() => {
+      const canvas = this.canvasRef();
+      if (this.initialized || !canvas || !this.intro.revealStarted()) return;
+      this.initialized = true;
+      this.init(canvas.nativeElement);
+    });
   }
 
-  private init(): void {
-    const canvas = this.canvasRef.nativeElement;
+  private init(canvas: HTMLCanvasElement): void {
     const parent = canvas.parentElement!;
+    this.isMobileProfile = window.matchMedia(
+      '(max-width: 720px), (pointer: coarse)',
+    ).matches;
 
     // ── Renderer ─────────────────────────────────────────────
-    // preserveDrawingBuffer prevents mobile Safari from flashing a blank
-    // canvas between compositor commits while scrolling.
+    // Keep the canvas buffer transient: preserving it copies the full frame
+    // after every draw, which is costly on phone GPUs.
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
       antialias: true,
-      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, this.isMobileProfile ? 1.5 : 2),
+    );
     this.renderer.setClearColor(0x000000, 0);
 
     // ── Scene ─────────────────────────────────────────────────
@@ -95,23 +109,21 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
     this.camera.position.set(0, 0, 7);
 
     // ── Ball ─────────────────────────────────────────────────
-    const geo = new THREE.IcosahedronGeometry(this.BALL_RADIUS, 6);
+    // The old opening wireframe was the reason for the dense mesh. With it
+    // gone, the solid ball keeps a smooth silhouette with far fewer triangles:
+    // ~1.3k on phones and ~20k on desktop (down from ~82k).
+    const geo = new THREE.IcosahedronGeometry(
+      this.BALL_RADIUS,
+      this.isMobileProfile ? 3 : 5,
+    );
 
     const solidMat = new THREE.MeshStandardMaterial({
       color: 0x111111, roughness: 0.25, metalness: 0.80,
-      transparent: true, opacity: 0.0,
     });
-    this.solidMesh = new THREE.Mesh(geo, solidMat);
-
-    const wireGeo = new THREE.WireframeGeometry(geo);
-    const wireMat = new THREE.LineBasicMaterial({
-      color: 0x1a1a1a, transparent: true, opacity: 0.75,
-    });
-    this.wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+    const solidMesh = new THREE.Mesh(geo, solidMat);
 
     this.ballGroup = new THREE.Group();
-    this.ballGroup.add(this.solidMesh);
-    this.ballGroup.add(this.wireMesh);
+    this.ballGroup.add(solidMesh);
     this.scene.add(this.ballGroup);
 
     // ── Cue stick ────────────────────────────────────────────
@@ -168,15 +180,28 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
     this.resizeObserver.observe(parent);
     this.onResize(parent);
 
-    this.playEntrance();
+    // A case-study overlay covers the hero but leaves the canvas in the
+    // viewport, so pause the loop while one is open instead of rendering
+    // behind it (especially on phones).
+    this.projectOpen = document.documentElement.classList.contains('project-open');
+    this.classObserver = new MutationObserver(() => {
+      const open = document.documentElement.classList.contains('project-open');
+      if (open === this.projectOpen) return;
+      this.projectOpen = open;
+      if (open) this.stopLoop();
+      else if (this.inView) this.startLoop();
+    });
+    this.classObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
     this.startLoop();
     document.addEventListener('visibilitychange', this.onVisibilityChange);
 
-    // Stop the WebGL loop once the hero has fully left the viewport. The
-    // sphere is heavy (tens of thousands of triangles) and would otherwise
-    // keep rendering every frame underneath the about and work sections. A
-    // small margin past the edge keeps it running until it is truly out of
-    // sight, so scrolling never catches a blank canvas.
+    // Stop the WebGL loop once the hero has fully left the viewport. A small
+    // margin past the edge keeps it running until it is truly out of sight,
+    // so scrolling never catches a blank canvas.
     this.visibilityObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
@@ -188,6 +213,10 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
       { threshold: 0, rootMargin: '120px 0px 120px 0px' },
     );
     this.visibilityObserver.observe(canvas);
+
+    // Let the ball/cue start moving in just as the page is revealed, so the
+    // cue is already aiming by the time the overlay has cleared.
+    this.loopTimer = setTimeout(() => this.playPoolShot(), 140);
   }
 
   private readonly onVisibilityChange = (): void => {
@@ -199,45 +228,16 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
   };
 
   // ─────────────────────────────────────────────────────────────
-  // ENTRANCE
-  // ─────────────────────────────────────────────────────────────
-  private playEntrance(): void {
-    // Rotation starts immediately so the wireframe spins during entrance
-    this.idleEnabled = true;
-
-    const tl = gsap.timeline({
-      delay: 0.2,
-      onComplete: () => {
-        // Play pool shot shortly after the entrance settles
-        this.loopTimer = setTimeout(() => this.playPoolShot(), 250);
-      },
-    });
-
-    tl.to(this.state, {
-      ballPosY: 0, ballScale: 1.0,
-      duration: 2.0, ease: 'elastic.out(1, 0.55)',
-    }, 0);
-
-    tl.to(this.state, {
-      wireOpacity: 0,
-      duration: 2.0, ease: 'power1.inOut',
-    }, 0.4);
-
-    tl.to(this.state, {
-      solidOpacity: 1,
-      duration: 1.4, ease: 'power2.inOut',
-    }, 1.4);
-  }
-
-  // ─────────────────────────────────────────────────────────────
   // POOL SHOT
   // ─────────────────────────────────────────────────────────────
   private playPoolShot(): void {
+    if (!this.ballGroup || !this.cueGroup) return;
     this.idleEnabled = false;
 
     // ── Hard-reset state to known values ─────────────────────
     this.state.ballPosX = this.BALL_REST_X;   // -1.0
     this.state.ballPosY = 0.0;
+    this.state.ballScale = 1.0;
     this.state.ballRotZ = 0;
 
     // Cue tip starts off screen to the right. The ball is slightly smaller on
@@ -253,10 +253,12 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
 
     const tl = gsap.timeline({
       onComplete: () => {
-        this.cueGroup.visible = false;
+        if (this.cueGroup) this.cueGroup.visible = false;
+        this.lowPowerIdle = true;
         // No re-schedule — plays once only
       },
     });
+    this.shotTimeline = tl;
 
     // ── 1. Cue tip slides in from right to aim position ──────
     tl.to(this.state, {
@@ -291,6 +293,7 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
 
     // ── 6. Teleport ball to above screen ─────────────────────
     tl.call(() => {
+      if (!this.ballGroup) return;
       this.state.ballPosX = this.BALL_REST_X;
       this.state.ballPosY = 7.5;
       this.state.ballRotZ = 0;
@@ -329,19 +332,23 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
     this.lastW = w;
     this.lastH = h;
     this.ballSizeFactor = w <= 720 ? 0.85 : 1;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.renderer?.setSize(w, h, false);
+    if (this.camera) {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
     // Re-render immediately: setSize clears the drawing buffer, and waiting
     // for the next rAF lets ResizeObserver paint an empty frame on mobile.
-    this.renderer.render(this.scene, this.camera);
+    if (this.scene && this.camera) {
+      this.renderer?.render(this.scene, this.camera);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────
   // RENDER LOOP
   // ─────────────────────────────────────────────────────────────
   private startLoop(): void {
-    if (this.running || document.hidden) return;
+    if (this.running || document.hidden || this.projectOpen) return;
     this.running = true;
     this.animFrameId = requestAnimationFrame(this.animate);
   }
@@ -351,10 +358,21 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
     cancelAnimationFrame(this.animFrameId);
   }
 
-  private animate = (): void => {
+  private animate = (now: number): void => {
     if (!this.running) return;
     this.animFrameId = requestAnimationFrame(this.animate);
-    const t = performance.now() * 0.001;
+
+    // Once the pool shot is done, the slow idle rotation is indistinguishable
+    // at 30 fps and halves phone GPU work.
+    if (this.isMobileProfile && this.lowPowerIdle && now - this.lastRenderTime < 30) {
+      return;
+    }
+    this.lastRenderTime = now;
+    const t = now * 0.001;
+
+    if (!this.ballGroup || !this.cueGroup || !this.renderer || !this.scene || !this.camera) {
+      return;
+    }
 
     // Ball position + scale
     this.ballGroup.position.x = this.state.ballPosX;
@@ -369,26 +387,23 @@ export class ThreeSceneComponent implements OnInit, OnDestroy {
       this.ballGroup.rotation.z = this.state.ballRotZ;
     }
 
-    // Material opacity (skip invisible wireframe to save mobile GPU time)
-    (this.solidMesh.material as THREE.MeshStandardMaterial).opacity = this.state.solidOpacity;
-    (this.wireMesh.material  as THREE.LineBasicMaterial).opacity    = this.state.wireOpacity;
-    this.wireMesh.visible = this.state.wireOpacity > 0.001;
-
     // Cue — group origin = tip, so position.x directly = tip world X
     this.cueGroup.position.x = this.state.cueTipX;
 
     this.renderer.render(this.scene, this.camera);
-  }
+  };
 
   // ─────────────────────────────────────────────────────────────
   // CLEANUP
   // ─────────────────────────────────────────────────────────────
   ngOnDestroy(): void {
     this.stopLoop();
-    clearTimeout(this.loopTimer);
+    if (this.loopTimer !== undefined) clearTimeout(this.loopTimer);
+    this.shotTimeline?.kill();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.visibilityObserver?.disconnect();
     this.resizeObserver?.disconnect();
-    this.renderer.dispose();
+    this.classObserver?.disconnect();
+    this.renderer?.dispose();
   }
 }

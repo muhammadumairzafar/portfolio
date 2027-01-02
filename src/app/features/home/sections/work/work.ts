@@ -61,7 +61,7 @@ const MOBILE_PROGRESS_END = 0.86;
               [style.--p-b]="project.accent[1]"
             >
               <div class="work-poster__bg" aria-hidden="true">
-                <img [src]="project.image" alt="" loading="lazy" decoding="async" />
+                <img [src]="project.blurImage" alt="" loading="lazy" decoding="async" />
               </div>
 
               <header class="work-poster__meta">
@@ -105,6 +105,10 @@ const MOBILE_PROGRESS_END = 0.86;
             </article>
           }
         </div>
+
+        <!-- Mobile footer hand-off: fixed-radius blur cross-faded with opacity
+             instead of animating a full-screen filter radius every frame. -->
+        <div class="work__blur" aria-hidden="true"></div>
 
         <h2 class="work__sr" id="work-title">Selected work</h2>
 
@@ -238,7 +242,8 @@ const MOBILE_PROGRESS_END = 0.86;
       z-index: 0;
     }
 
-    .work__mobile {
+    .work__mobile,
+    .work__blur {
       display: none;
     }
 
@@ -553,7 +558,6 @@ const MOBILE_PROGRESS_END = 0.86;
         width: 100%;
         height: 100%;
         object-fit: cover;
-        filter: blur(48px) saturate(135%);
         transform: scale(1.15);
       }
 
@@ -755,10 +759,24 @@ const MOBILE_PROGRESS_END = 0.86;
         will-change: filter, transform;
       }
 
+      .work__blur {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+        will-change: opacity;
+      }
+
+      .work__stage.is-under-footer .work__blur {
+        display: block;
+        opacity: var(--work-reveal, 0);
+      }
+
       .work__stage.is-under-footer .work__mobile {
-        filter: blur(calc(var(--work-reveal, 0) * 12px));
         opacity: calc(1 - var(--work-reveal, 0) * 0.45);
-        will-change: filter, opacity;
+        will-change: opacity;
       }
 
       .work__stage.is-under-footer {
