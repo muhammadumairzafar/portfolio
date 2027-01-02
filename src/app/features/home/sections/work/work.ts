@@ -517,20 +517,22 @@ const MOBILE_PROGRESS_END = 0.86;
         display: none;
       }
 
-      /* Full-screen editorial poster deck driven by the same scroll progress. */
+      /* Full-screen editorial poster deck driven by the same scroll progress.
+         Each poster is its own viewport-sized layer instead of living inside
+         one giant 500vw strip: the phone compositor then only rasterises the
+         visible slide and its immediate neighbours. */
       .work__mobile {
         position: absolute;
         inset: 0;
         z-index: 1;
-        display: flex;
+        display: block;
         width: 100%;
         height: 100%;
-        will-change: transform;
       }
 
       .work-poster {
-        position: relative;
-        flex: 0 0 100%;
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         display: flex;
@@ -544,6 +546,9 @@ const MOBILE_PROGRESS_END = 0.86;
           radial-gradient(130% 85% at 85% 0%, color-mix(in srgb, var(--p-b) 78%, white), transparent 58%),
           linear-gradient(165deg, var(--p-a) 0%, var(--p-b) 100%);
         isolation: isolate;
+        contain: layout style paint;
+        will-change: transform;
+        backface-visibility: hidden;
       }
 
       .work-poster__bg {
@@ -633,9 +638,10 @@ const MOBILE_PROGRESS_END = 0.86;
         letter-spacing: -0.09em;
         color: transparent;
         -webkit-text-stroke: 1px rgba(247, 246, 240, 0.2);
-        transform: translate3d(calc(var(--off, 0) * 42px), -54%, 0);
+        transform: translate3d(0, -54%, 0);
         pointer-events: none;
         user-select: none;
+        will-change: transform;
       }
 
       .work-poster__title {
@@ -649,8 +655,8 @@ const MOBILE_PROGRESS_END = 0.86;
         color: #fbfaf5;
         text-shadow: 0 12px 42px rgba(0, 0, 0, 0.28);
         transform-origin: left bottom;
-        transform: translate3d(calc(var(--off, 0) * -36px), 0, 0)
-          rotate(calc(-2.2deg + var(--off, 0) * 3deg));
+        transform: rotate(-2.2deg);
+        will-change: transform;
       }
 
       .work-poster__shot {
@@ -665,8 +671,8 @@ const MOBILE_PROGRESS_END = 0.86;
         box-shadow:
           0 32px 70px -24px rgba(0, 0, 0, 0.68),
           0 8px 24px -14px rgba(0, 0, 0, 0.5);
-        transform: translate3d(calc(var(--off, 0) * -20px), 0, 0)
-          rotate(calc(-2.2deg + var(--off, 0) * 3deg));
+        transform: rotate(-2.2deg);
+        will-change: transform;
       }
 
       .work-poster__bar {
@@ -753,20 +759,13 @@ const MOBILE_PROGRESS_END = 0.86;
 
       /* While the contact footer slides over the pinned final slide, hold the
          stage fixed so it stops instead of scrolling away behind the footer. */
-      .work__stage.is-under-footer .work__canvas {
-        filter: blur(calc(var(--work-reveal, 0) * 12px));
-        transform: scale(calc(1 + var(--work-reveal, 0) * 0.04));
-        will-change: filter, transform;
-      }
-
       .work__blur {
         position: absolute;
         inset: 0;
         z-index: 1;
         pointer-events: none;
-        -webkit-backdrop-filter: blur(12px);
-        backdrop-filter: blur(12px);
-        will-change: opacity;
+        background: rgba(15, 15, 15, 0.22);
+        opacity: 0;
       }
 
       .work__stage.is-under-footer .work__blur {
@@ -804,6 +803,14 @@ const MOBILE_PROGRESS_END = 0.86;
 
       .work__dock-wrap {
         gap: 0.35rem;
+      }
+
+      /* A live backdrop blur over moving posters costs a full read-back every
+         frame on phones; a near-opaque pill looks almost identical. */
+      .work__dock {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: color-mix(in srgb, var(--color-bg) 88%, transparent);
       }
 
       .work__arc {
@@ -890,6 +897,12 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   private prepareObserver?: IntersectionObserver;
   private titleEls: HTMLElement[] = [];
   private posterEls: HTMLElement[] = [];
+  private posterParts: {
+    ghost?: HTMLElement | null;
+    title?: HTMLElement | null;
+    shot?: HTMLElement | null;
+  }[] = [];
+  private mobileMediaPrimed = false;
   private lastProgress = Number.NaN;
   private navTargetProgress: number | null = null;
   private navBusyUntil = 0;
@@ -929,6 +942,11 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       this.posterEls = Array.from(
         this.mobileTrackRef.nativeElement.querySelectorAll<HTMLElement>('.work-poster'),
       );
+      this.posterParts = this.posterEls.map((poster) => ({
+        ghost: poster.querySelector<HTMLElement>('.work-poster__ghost'),
+        title: poster.querySelector<HTMLElement>('.work-poster__title'),
+        shot: poster.querySelector<HTMLElement>('.work-poster__shot'),
+      }));
 
       this.stageService.registerStage(this);
       this.bindInteractions(stage);
@@ -988,11 +1006,24 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
   }
 
   private prepareIfNear(): void {
-    if (!this.engine) return;
+    if (!this.engine && !this.mobileQuery.matches) return;
     const rect = this.sectionRef.nativeElement.getBoundingClientRect();
     if (rect.top < window.innerHeight + 1200 && rect.bottom > -1200) {
-      this.engine.prepare();
+      if (this.mobileQuery.matches) this.primeMobileMedia();
+      else this.engine?.prepare();
     }
+  }
+
+  /** Warm the small mobile poster images a screen early so lazy loading and
+   *  decoding never land in the middle of the poster scroll. */
+  private primeMobileMedia(): void {
+    if (this.mobileMediaPrimed || !this.mobileQuery.matches) return;
+    this.mobileMediaPrimed = true;
+    const images = this.mobileTrackRef.nativeElement.querySelectorAll<HTMLImageElement>('img');
+    images.forEach((img) => {
+      if (img.loading !== 'eager') img.loading = 'eager';
+      if (!img.complete) img.decode().catch(() => undefined);
+    });
   }
 
   // ── public controls ────────────────────────────────────────
@@ -1141,7 +1172,8 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       (entries) => {
         const entry = entries[entries.length - 1];
         if (!entry?.isIntersecting) return;
-        this.engine?.prepare();
+        if (this.mobileQuery.matches) this.primeMobileMedia();
+        else this.engine?.prepare();
         this.prepareObserver?.disconnect();
         this.prepareObserver = undefined;
       },
@@ -1402,25 +1434,45 @@ export class WorkComponent implements AfterViewInit, OnDestroy, WorkStageHandle 
       this.zone.run(() => this.active.set(activeIndex));
     }
 
-    if (this.mobileTrackRef) {
+    if (this.mobileTrackRef && this.posterEls.length) {
       const shift = progress * last;
-      this.mobileTrackRef.nativeElement.style.transform =
-        `translate3d(${(-shift * 100).toFixed(4)}vw, 0, 0)`;
       for (let i = 0; i < this.posterEls.length; i++) {
         const offset = i - shift;
-        // Offscreen posters keep their last valid offset until they approach
-        // the viewport; only the visible pair needs new transform inputs.
-        if (!force && Math.abs(offset) > 1.05) continue;
-        this.posterEls[i].style.setProperty('--off', offset.toFixed(4));
+        const poster = this.posterEls[i];
+        const near = Math.abs(offset) <= 1.25;
+        if (!near) {
+          if (poster.style.display !== 'none') poster.style.display = 'none';
+          continue;
+        }
+        if (poster.style.display !== 'flex') poster.style.display = 'flex';
+        poster.style.transform = `translate3d(${(offset * 100).toFixed(4)}%, 0, 0)`;
+
+        const parts = this.posterParts[i];
+        if (!parts) continue;
+        if (parts.ghost) {
+          parts.ghost.style.transform =
+            `translate3d(${(offset * 42).toFixed(2)}px, -54%, 0)`;
+        }
+        const tilt = (-2.2 + offset * 3).toFixed(3);
+        if (parts.title) {
+          parts.title.style.transform =
+            `translate3d(${(offset * -36).toFixed(2)}px, 0, 0) rotate(${tilt}deg)`;
+        }
+        if (parts.shot) {
+          parts.shot.style.transform =
+            `translate3d(${(offset * -20).toFixed(2)}px, 0, 0) rotate(${tilt}deg)`;
+        }
       }
     }
 
     for (let i = 0; i < this.titleEls.length; i++) {
       const offset = i - progress * last;
       const el = this.titleEls[i];
+      const opacity = Math.max(0, 1 - Math.abs(offset));
+      if (el.style.opacity !== String(opacity)) el.style.opacity = String(opacity);
+      if (!force && opacity === 0) continue;
       const y = offset * 30;
       el.style.transform = `translate(-50%, calc(-50% + ${y.toFixed(2)}px))`;
-      el.style.opacity = String(Math.max(0, 1 - Math.abs(offset)));
     }
 
     const ringProgress =

@@ -109,12 +109,13 @@ export class ThreeSceneComponent implements OnDestroy {
     this.camera.position.set(0, 0, 7);
 
     // ── Ball ─────────────────────────────────────────────────
-    // The old opening wireframe was the reason for the dense mesh. With it
-    // gone, the solid ball keeps a smooth silhouette with far fewer triangles:
-    // ~1.3k on phones and ~20k on desktop (down from ~82k).
-    const geo = new THREE.IcosahedronGeometry(
+    // A UV sphere keeps the silhouette genuinely circular and uses smooth
+    // vertex normals, unlike the faceted icosahedron. Still light: ~3k
+    // triangles on phones and ~5.5k on desktop.
+    const geo = new THREE.SphereGeometry(
       this.BALL_RADIUS,
-      this.isMobileProfile ? 3 : 5,
+      this.isMobileProfile ? 48 : 64,
+      this.isMobileProfile ? 32 : 44,
     );
 
     const solidMat = new THREE.MeshStandardMaterial({
