@@ -51,12 +51,17 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
   private mutationObserver: MutationObserver | null = null;
   private motionQuery: MediaQueryList | null = null;
+  private finePointerQuery: MediaQueryList | null = null;
   private visibilityObserver: IntersectionObserver | null = null;
 
   ngOnInit(): void {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    this.motionQuery.addEventListener('change', this.onMotionChange);
+    // Venom is a cursor-driven WebGL effect: keep the lightweight CSS button
+    // on phones/tablets and other touch-first devices.
+    this.finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    this.motionQuery.addEventListener('change', this.onEligibilityChange);
+    this.finePointerQuery.addEventListener('change', this.onEligibilityChange);
 
     this.zone.runOutsideAngular(() => {
       this.resizeObserver = new ResizeObserver(() => this.syncOptions());
@@ -69,13 +74,14 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
         subtree: true,
       });
 
-      if (!this.motionQuery!.matches) this.observeVisibility();
+      if (this.canRunVenom()) this.observeVisibility();
     });
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.motionQuery?.removeEventListener('change', this.onMotionChange);
+    this.motionQuery?.removeEventListener('change', this.onEligibilityChange);
+    this.finePointerQuery?.removeEventListener('change', this.onEligibilityChange);
     this.visibilityObserver?.disconnect();
     this.visibilityObserver = null;
     this.resizeObserver?.disconnect();
@@ -86,9 +92,13 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
     this.host.classList.remove('venom-host', 'is-venom-ready');
   }
 
-  private readonly onMotionChange = (): void => {
+  private canRunVenom(): boolean {
+    return !this.motionQuery?.matches && !!this.finePointerQuery?.matches;
+  }
+
+  private readonly onEligibilityChange = (): void => {
     if (this.destroyed) return;
-    if (this.motionQuery!.matches) {
+    if (!this.canRunVenom()) {
       this.disconnectVisibilityObserver();
       this.unmount();
     } else if (!this.disabled && !this.engine) {
@@ -98,14 +108,14 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
 
   /** Delay the WebGL engine until the button is about to enter the viewport. */
   private observeVisibility(): void {
-    if (this.visibilityObserver || this.destroyed) return;
+    if (this.visibilityObserver || this.destroyed || !this.canRunVenom()) return;
 
     this.visibilityObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1];
         if (!entry?.isIntersecting) return;
         this.disconnectVisibilityObserver();
-        if (this.motionQuery?.matches || this.disabled || this.engine) return;
+        if (!this.canRunVenom() || this.disabled || this.engine) return;
         this.zone.runOutsideAngular(() => this.mount());
       },
       { rootMargin: '200px 0px' },
@@ -119,7 +129,7 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
   }
 
   private mount(): void {
-    if (this.destroyed || this.engine || this.disabled) return;
+    if (this.destroyed || this.engine || this.disabled || !this.canRunVenom()) return;
     const host = this.host;
 
     const stage = document.createElement('span');
@@ -206,7 +216,7 @@ export class VenomButtonDirective implements OnInit, OnDestroy {
     const delay = 80 * this.retries;
     window.setTimeout(() => {
       if (this.destroyed || this.disabled || this.engine) return;
-      if (this.motionQuery?.matches) return;
+      if (!this.canRunVenom()) return;
       this.zone.runOutsideAngular(() => this.mount());
     }, delay);
   }
